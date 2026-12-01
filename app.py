@@ -5,7 +5,7 @@ import hashlib
 import logging
 import requests
 import sqlite3
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, redirect, url_for
 from concurrent.futures import ThreadPoolExecutor
 from groq import Groq
 import base64
@@ -91,7 +91,9 @@ from whatsapp import (
 # ============================================================
 
 app = Flask(__name__)
-
+@app.route("/signup", methods=["GET"])
+def signup_page():
+    return render_template("signup.html")
 @app.route("/payment", methods=["GET"])
 def payment_page():
     return render_template(
