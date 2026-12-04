@@ -96,7 +96,10 @@ def signup_page():
     return render_template("signup.html")
 @app.route("/login", methods=["GET"])
 def login_page():
-    return render_template("login.html")   
+    return render_template("login.html")
+@app.route("/dashboard", methods=["GET"])
+def dashboard_page():
+    return render_template("dashboard.html")   
 @app.route("/payment", methods=["GET"])
 def payment_page():
     return render_template(
