@@ -1,0 +1,269 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | ReelsBoost</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            min-height: 100vh;
+            background: #101827;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1050px;
+            margin: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+
+        h1 { margin: 0; }
+
+        .card {
+            background: #202e43;
+            border: 1px solid #34465e;
+            border-radius: 14px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 18px;
+        }
+
+        .muted { color: #aebbd0; }
+
+        .value {
+            font-size: 28px;
+            font-weight: bold;
+            margin-top: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .bar {
+            width: 100%;
+            height: 12px;
+            background: #34465e;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .progress {
+            height: 100%;
+            width: 0%;
+            background: #16a56a;
+            border-radius: 20px;
+        }
+
+        button {
+            padding: 11px 18px;
+            background: #16a56a;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .logout { background: #d94a4a; }
+
+        a { color: #55dba0; }
+
+        #message {
+            color: #ff8585;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 15px; }
+            .card { padding: 18px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <div>
+            <h1>ReelsBoost Dashboard</h1>
+            <p class="muted">Welcome to your SaaS workspace</p>
+        </div>
+
+        <button class="logout" onclick="logout()">Logout</button>
+    </header>
+
+    <div id="message"></div>
+
+    <div class="grid">
+
+        <div class="card">
+            <div class="muted">Account Name</div>
+            <div class="value" id="name">Loading...</div>
+        </div>
+
+        <div class="card">
+            <div class="muted">Email Address</div>
+            <div class="value" id="email">Loading...</div>
+        </div>
+
+        <div class="card">
+            <div class="muted">Subscription Plan</div>
+            <div class="value" id="plan">Loading...</div>
+            <p id="status" class="muted"></p>
+        </div>
+
+    </div>
+
+    <div class="card">
+        <h2>Monthly Reel Usage</h2>
+
+        <div class="grid">
+            <div>
+                <div class="muted">Reels Used</div>
+                <div class="value" id="used">0</div>
+            </div>
+
+            <div>
+                <div class="muted">Monthly Limit</div>
+                <div class="value" id="limit">0</div>
+            </div>
+
+            <div>
+                <div class="muted">Remaining Reels</div>
+                <div class="value" id="remaining">0</div>
+            </div>
+        </div>
+
+        <div class="bar">
+            <div class="progress" id="progress"></div>
+        </div>
+
+        <p class="muted" id="period"></p>
+    </div>
+
+    <div class="card">
+        <h2>Your Features</h2>
+        <p>AI Content Studio: <span id="studio">Loading...</span></p>
+        <p>AI Agent: <span id="agent">Loading...</span></p>
+        <p>Content Calendar: <span id="calendar">Loading...</span></p>
+        <p>Analytics: <span id="analytics">Loading...</span></p>
+    </div>
+
+    <div class="card">
+        <h2>Quick Links</h2>
+        <p><a href="/signup">Signup Page</a></p>
+        <p><a href="/login">Login Page</a></p>
+    </div>
+
+</div>
+
+<script>
+async function loadDashboard() {
+    const message = document.getElementById("message");
+
+    try {
+        const response = await fetch("/api/dashboard/", {
+            method: "GET",
+            credentials: "same-origin"
+        });
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error(data.error || "Dashboard loading failed");
+        }
+
+        document.getElementById("name").textContent =
+            data.user.name || "User";
+
+        document.getElementById("email").textContent =
+            data.user.email;
+
+        document.getElementById("plan").textContent =
+            data.subscription.plan.toUpperCase();
+
+        document.getElementById("status").textContent =
+            "Status: " + data.subscription.status;
+
+        const used = Number(data.usage.reels_used || 0);
+        const limit = Number(data.usage.monthly_limit || 0);
+        const remaining = Number(data.usage.remaining || 0);
+
+        document.getElementById("used").textContent = used;
+        document.getElementById("limit").textContent = limit;
+        document.getElementById("remaining").textContent = remaining;
+
+        const percentage = limit > 0
+            ? Math.min(100, (used / limit) * 100)
+            : 0;
+
+        document.getElementById("progress").style.width =
+            percentage + "%";
+
+        document.getElementById("period").textContent =
+            "Usage period: " + data.usage.period;
+
+        document.getElementById("studio").textContent =
+            data.features.ai_content_studio ? "Available" : "Unavailable";
+
+        document.getElementById("agent").textContent =
+            data.features.ai_agent ? "Available" : "Unavailable";
+
+        document.getElementById("calendar").textContent =
+            data.features.content_calendar ? "Available" : "Unavailable";
+
+        document.getElementById("analytics").textContent =
+            data.features.analytics ? "Available" : "Unavailable";
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function logout() {
+    try {
+        const response = await fetch("/api/auth/logout", {
+            method: "POST",
+            credentials: "same-origin"
+        });
+
+        if (!response.ok) {
+            throw new Error("Logout failed");
+        }
+
+        window.location.href = "/login";
+
+    } catch (error) {
+        document.getElementById("message").textContent = error.message;
+    }
+}
+
+loadDashboard();
+</script>
+
+</body>
+</html>
