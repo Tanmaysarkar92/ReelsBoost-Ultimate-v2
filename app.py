@@ -5,7 +5,7 @@ import hashlib
 import logging
 import requests
 import sqlite3
-from flask import Flask, request, jsonify, render_template, redirect, url_for
+from flask import Flask, request, jsonify, render_template, redirect, url_for, session
 from concurrent.futures import ThreadPoolExecutor
 from groq import Groq
 import base64
@@ -110,7 +110,14 @@ def login_page():
     return render_template("login.html")
 @app.route("/dashboard", methods=["GET"])
 def dashboard_page():
-    return render_template("dashboard.html")   
+    return render_template("dashboard.html")
+
+@app.route("/ai-agent")
+def ai_agent_page():
+    if not session.get("user_id"):
+        return redirect("/login")
+    return render_template("ai_agent.html")
+    
 @app.route("/payment", methods=["GET"])
 def payment_page():
     return render_template(
