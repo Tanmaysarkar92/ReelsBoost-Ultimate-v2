@@ -14,6 +14,7 @@ from saas_auth import saas_auth
 from saas_dashboard import saas_dashboard
 from saas_agent import saas_agent
 from saas_content_studio import content_studio
+from saas_database import init_db as init_saas_db
 from config import (
     VERIFY_TOKEN,
     META_ACCESS_TOKEN,
