@@ -58,6 +58,7 @@ def chat():
             "error": "AI service is not configured yet"
         }), 503
 
+    
     try:
         client = Groq(api_key=api_key)
 
@@ -89,7 +90,9 @@ def chat():
         })
 
     except Exception:
-    logging.exception("Groq AI request failed")
-    return jsonify({
-        "error": "AI assistant is temporarily unavailable"
-       }), 503
+        logging.exception("Groq AI request failed")
+        return jsonify({
+            "error": "AI assistant is temporarily unavailable"
+        }), 503
+
+
