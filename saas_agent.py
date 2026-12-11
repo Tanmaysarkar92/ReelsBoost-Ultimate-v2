@@ -1,5 +1,6 @@
 
 import os
+import logging
 from flask import Blueprint, request, jsonify, session
 from groq import Groq
 
@@ -88,6 +89,7 @@ def chat():
         })
 
     except Exception:
-        return jsonify({
-            "error": "AI assistant is temporarily unavailable"
-        }), 503
+    logging.exception("Groq AI request failed")
+    return jsonify({
+        "error": "AI assistant is temporarily unavailable"
+       }), 503
