@@ -200,39 +200,61 @@
 </div>
 
 <script>
-    const form = document.getElementById("contentForm");
+const form = document.getElementById("contentForm");
+
+form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
     const statusBox = document.getElementById("status");
 
-    form.addEventListener("submit", async function(event) {
-        event.preventDefault();
+    const platforms = Array.from(
+        document.querySelectorAll(
+            'input[name="platform"]:checked'
+        )
+    ).map(item => item.value);
 
-        const platforms = Array.from(
-            document.querySelectorAll(
-                'input[name="platform"]:checked'
-            )
-        ).map(item => item.value);
+    if (platforms.length === 0) {
+        alert("Please select Facebook or YouTube.");
+        return;
+    }
 
-        if (platforms.length === 0) {
-            alert("Please select Facebook or YouTube.");
-            return;
+    const topic = document.getElementById("topic").value.trim();
+    const description = document.getElementById("description").value.trim();
+
+    statusBox.style.display = "block";
+    statusBox.textContent = "AI is generating your content...";
+
+    try {
+        const response = await fetch("/api/content/generate", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                task: "script",
+                topic: topic + "\n" + description,
+                language: "Bengali",
+                platform: platforms.join(", ")
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Content generation failed");
         }
 
-        const mode = document.getElementById("publishMode").value;
-        const scheduleTime = document.getElementById("scheduleTime").value;
-
-        if (mode === "schedule" && !scheduleTime) {
-            alert("Please select a schedule date and time.");
-            return;
-        }
-
-        statusBox.style.display = "block";
-        statusBox.textContent =
-            "Content Studio interface is ready. Backend connection is the next step.";
-
+        statusBox.textContent = data.content;
+        statusBox.style.whiteSpace = "pre-wrap";
         statusBox.style.background = "#334155";
-    });
+
+    } catch (error) {
+        statusBox.textContent = "Error: " + error.message;
+        statusBox.style.background = "#7f1d1d";
+    }
+});
 </script>
 
 </body>
 </html>
-```
+
