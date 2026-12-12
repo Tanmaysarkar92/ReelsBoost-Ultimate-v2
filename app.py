@@ -102,6 +102,12 @@ app.register_blueprint(saas_dashboard)
 app.register_blueprint(saas_agent)
 app.register_blueprint(content_studio)
 init_saas_db()
+@app.route("/content-studio")
+def content_studio_page():
+    if not session.get("user_id"):
+        return redirect("/login")
+
+    return render_template("content_studio.html")
 @app.route("/signup", methods=["GET"])
 def signup_page():
     return render_template("signup.html")
