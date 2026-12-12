@@ -1,0 +1,238 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReelsBoost AI Content Studio</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: white;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: 30px auto;
+            background: #1d293b;
+            padding: 30px;
+            border-radius: 16px;
+        }
+
+        h1 {
+            color: #8b9cff;
+            margin-top: 0;
+        }
+
+        p {
+            color: #bdc8d8;
+        }
+
+        label {
+            display: block;
+            margin-top: 20px;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #40516b;
+            border-radius: 8px;
+            background: #101827;
+            color: white;
+            font-size: 15px;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .platforms {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+
+        .platforms label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .platforms input {
+            width: auto;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            margin-top: 25px;
+            background: #635bff;
+            color: white;
+            border: none;
+            border-radius: 9px;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #5148e5;
+        }
+
+        #status {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .note {
+            font-size: 13px;
+            margin-top: 20px;
+            color: #aab7ca;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🚀 ReelsBoost AI Content Studio</h1>
+
+    <p>Create your social media video content in one place.</p>
+
+    <form id="contentForm">
+
+        <label>Reel / Video Topic</label>
+        <input
+            type="text"
+            id="topic"
+            placeholder="Example: Digital Marketing Tips"
+            required
+        >
+
+        <label>Describe Your Video</label>
+        <textarea
+            id="description"
+            placeholder="Describe what kind of video you want..."
+            required
+        ></textarea>
+
+        <label>Select Platforms</label>
+
+        <div class="platforms">
+            <label>
+                <input type="checkbox" name="platform" value="facebook">
+                Facebook
+            </label>
+
+            <label>
+                <input type="checkbox" name="platform" value="youtube">
+                YouTube
+            </label>
+        </div>
+
+        <label>Video Type</label>
+
+        <select id="videoType">
+            <option value="short">Short Video / Reel</option>
+            <option value="long">Long Video</option>
+        </select>
+
+        <label>Video Caption</label>
+
+        <textarea
+            id="caption"
+            placeholder="Write your caption..."
+        ></textarea>
+
+        <label>Hashtags</label>
+
+        <input
+            type="text"
+            id="hashtags"
+            placeholder="#ReelsBoost #DigitalMarketing"
+        >
+
+        <label>Publishing Option</label>
+
+        <select id="publishMode">
+            <option value="draft">Save as Draft</option>
+            <option value="now">Publish Now</option>
+            <option value="schedule">Schedule for Later</option>
+        </select>
+
+        <label>Schedule Date & Time</label>
+
+        <input
+            type="datetime-local"
+            id="scheduleTime"
+        >
+
+        <button type="submit">
+            Generate Content
+        </button>
+
+    </form>
+
+    <div id="status"></div>
+
+    <p class="note">
+        Note: Video generation, Facebook publishing and YouTube uploading
+        require their respective backend integrations and connected accounts.
+    </p>
+
+</div>
+
+<script>
+    const form = document.getElementById("contentForm");
+    const statusBox = document.getElementById("status");
+
+    form.addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const platforms = Array.from(
+            document.querySelectorAll(
+                'input[name="platform"]:checked'
+            )
+        ).map(item => item.value);
+
+        if (platforms.length === 0) {
+            alert("Please select Facebook or YouTube.");
+            return;
+        }
+
+        const mode = document.getElementById("publishMode").value;
+        const scheduleTime = document.getElementById("scheduleTime").value;
+
+        if (mode === "schedule" && !scheduleTime) {
+            alert("Please select a schedule date and time.");
+            return;
+        }
+
+        statusBox.style.display = "block";
+        statusBox.textContent =
+            "Content Studio interface is ready. Backend connection is the next step.";
+
+        statusBox.style.background = "#334155";
+    });
+</script>
+
+</body>
+</html>
+```
