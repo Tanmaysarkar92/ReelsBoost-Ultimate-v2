@@ -54,11 +54,12 @@ def get_client_config():
     }
 
 
-def create_flow(state=None):
+def create_flow(state=None, code_verifier=None):
     flow = Flow.from_client_config(
         get_client_config(),
         scopes=SCOPES,
         state=state,
+        code_verifier=code_verifier,
     )
     flow.redirect_uri = REDIRECT_URI
     return flow
@@ -80,12 +81,14 @@ def connect_youtube():
     flow = create_flow(state=state)
 
     authorization_url, _ = flow.authorization_url(
-        access_type="offline",
-        include_granted_scopes="true",
-        prompt="consent",
-    )
+    access_type="offline",
+    include_granted_scopes="true",
+    prompt="consent",
+)
 
-    return redirect(authorization_url)
+session["youtube_oauth_code_verifier"] = flow.code_verifier
+
+return redirect(authorization_url)
 
 
 @youtube_oauth.get("/callback")
@@ -120,8 +123,23 @@ def youtube_callback():
         }), 400
 
     try:
-        flow = create_flow(state=expected_state)
-        flow.fetch_token(authorization_response=request.url)
+        code_verifier = session.pop(
+    "youtube_oauth_code_verifier",
+    None
+)
+
+if not code_verifier:
+    return jsonify({
+        "success": False,
+        "message": "OAuth code verifier missing. Please reconnect."
+    }), 400
+
+flow = create_flow(
+    state=expected_state,
+    code_verifier=code_verifier,
+)
+
+flow.fetch_token(authorization_response=request.url)
 
         credentials = flow.credentials
 
