@@ -97,7 +97,9 @@ from whatsapp import (
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
-
+app.config["SESSION_COOKIE_SECURE"] = True
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.register_blueprint(saas_auth)
 app.register_blueprint(saas_dashboard)
 app.register_blueprint(saas_agent)
