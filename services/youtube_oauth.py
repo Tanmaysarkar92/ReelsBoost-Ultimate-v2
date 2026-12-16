@@ -1,3 +1,4 @@
+
 import os
 import secrets
 import logging
@@ -13,14 +14,17 @@ from flask import (
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 
-from services.social_accounts import save_social_account, get_social_accounts
+from services.social_accounts import (
+    save_social_account,
+    get_social_accounts,
+)
 
 logger = logging.getLogger("ReelsBoost")
 
 youtube_oauth = Blueprint(
     "youtube_oauth",
     __name__,
-    url_prefix="/api/social/youtube"
+    url_prefix="/api/social/youtube",
 )
 
 CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
@@ -28,7 +32,7 @@ CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 
 REDIRECT_URI = os.getenv(
     "GOOGLE_REDIRECT_URI",
-    "https://reelsboost-ultimate-v2.onrender.com/api/social/youtube/callback"
+    "https://reelsboost-ultimate-v2.onrender.com/api/social/youtube/callback",
 )
 
 SCOPES = [
@@ -41,7 +45,9 @@ SCOPES = [
 
 def get_client_config():
     if not CLIENT_ID or not CLIENT_SECRET:
-        raise RuntimeError("Google OAuth credentials are missing")
+        raise RuntimeError(
+            "Google OAuth credentials are missing"
+        )
 
     return {
         "web": {
@@ -61,6 +67,7 @@ def create_flow(state=None, code_verifier=None):
         state=state,
         code_verifier=code_verifier,
     )
+
     flow.redirect_uri = REDIRECT_URI
     return flow
 
@@ -72,7 +79,7 @@ def connect_youtube():
     if not user_id:
         return jsonify({
             "success": False,
-            "message": "Please login first"
+            "message": "Please login first",
         }), 401
 
     state = secrets.token_urlsafe(32)
@@ -81,14 +88,17 @@ def connect_youtube():
     flow = create_flow(state=state)
 
     authorization_url, _ = flow.authorization_url(
-    access_type="offline",
-    include_granted_scopes="true",
-    prompt="consent",
-)
+        access_type="offline",
+        include_granted_scopes="true",
+        prompt="consent",
+    )
 
-session["youtube_oauth_code_verifier"] = flow.code_verifier
+    # Save PKCE verifier for the callback
+    session["youtube_oauth_code_verifier"] = (
+        flow.code_verifier
+    )
 
-return redirect(authorization_url)
+    return redirect(authorization_url)
 
 
 @youtube_oauth.get("/callback")
@@ -98,48 +108,64 @@ def youtube_callback():
     if not user_id:
         return jsonify({
             "success": False,
-            "message": "Login session expired"
+            "message": "Login session expired",
         }), 401
 
-    expected_state = session.pop("youtube_oauth_state", None)
+    expected_state = session.pop(
+        "youtube_oauth_state",
+        None,
+    )
+
     received_state = request.args.get("state")
 
     if not expected_state or not received_state:
         return jsonify({
             "success": False,
-            "message": "OAuth state missing"
+            "message": "OAuth state missing",
         }), 400
 
-    if not secrets.compare_digest(expected_state, received_state):
+    if not secrets.compare_digest(
+        expected_state,
+        received_state,
+    ):
         return jsonify({
             "success": False,
-            "message": "Invalid OAuth state"
+            "message": "Invalid OAuth state",
         }), 400
 
     if request.args.get("error"):
+        session.pop("youtube_oauth_code_verifier", None)
+
         return jsonify({
             "success": False,
-            "message": "YouTube authorization was cancelled or denied"
+            "message": (
+                "YouTube authorization was cancelled or denied"
+            ),
         }), 400
 
     try:
         code_verifier = session.pop(
-    "youtube_oauth_code_verifier",
-    None
-)
+            "youtube_oauth_code_verifier",
+            None,
+        )
 
-if not code_verifier:
-    return jsonify({
-        "success": False,
-        "message": "OAuth code verifier missing. Please reconnect."
-    }), 400
+        if not code_verifier:
+            return jsonify({
+                "success": False,
+                "message": (
+                    "OAuth code verifier missing. "
+                    "Please reconnect."
+                ),
+            }), 400
 
-flow = create_flow(
-    state=expected_state,
-    code_verifier=code_verifier,
-)
+        flow = create_flow(
+            state=expected_state,
+            code_verifier=code_verifier,
+        )
 
-flow.fetch_token(authorization_response=request.url)
+        flow.fetch_token(
+            authorization_response=request.url,
+        )
 
         credentials = flow.credentials
 
@@ -160,10 +186,11 @@ flow.fetch_token(authorization_response=request.url)
         if not channels:
             return jsonify({
                 "success": False,
-                "message": "No YouTube channel found"
+                "message": "No YouTube channel found",
             }), 400
 
         channel = channels[0]
+
         channel_id = channel["id"]
         channel_name = channel["snippet"]["title"]
 
@@ -180,13 +207,20 @@ flow.fetch_token(authorization_response=request.url)
             user_id,
         )
 
-        return redirect("/dashboard?youtube=connected")
+        return redirect(
+            "/dashboard?youtube=connected"
+        )
 
     except Exception:
-        logger.exception("YouTube OAuth callback failed")
+        logger.exception(
+            "YouTube OAuth callback failed"
+        )
+
         return jsonify({
             "success": False,
-            "message": "YouTube connection failed. Please try again."
+            "message": (
+                "YouTube connection failed. Please try again."
+            ),
         }), 500
 
 
@@ -197,7 +231,7 @@ def youtube_status():
     if not user_id:
         return jsonify({
             "success": False,
-            "message": "Please login first"
+            "message": "Please login first",
         }), 401
 
     accounts = get_social_accounts(user_id)
@@ -217,4 +251,3 @@ def youtube_status():
         "success": True,
         "accounts": youtube_accounts,
     })
-  
