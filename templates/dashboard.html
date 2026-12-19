@@ -83,13 +83,67 @@
             font-weight: bold;
         }
 
+        button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
         .logout { background: #d94a4a; }
 
         a { color: #55dba0; }
 
-        #message {
+        #message, #youtubeMessage {
             color: #ff8585;
             margin: 20px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .success-message { color: #55dba0 !important; }
+
+        label {
+            display: block;
+            margin: 15px 0 7px;
+            color: #cbd5e1;
+            font-weight: bold;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #465a73;
+            border-radius: 8px;
+            background: #142033;
+            color: white;
+            font-size: 15px;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        input[type="file"] {
+            padding: 10px;
+        }
+
+        .upload-button {
+            margin-top: 20px;
+            width: 100%;
+            padding: 14px;
+        }
+
+        .channel-status {
+            padding: 12px;
+            background: #142d2a;
+            border: 1px solid #246c51;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .help-text {
+            color: #aebbd0;
+            font-size: 13px;
+            line-height: 1.6;
         }
 
         @media (max-width: 600px) {
@@ -168,10 +222,108 @@
         <p>Analytics: <span id="analytics">Loading...</span></p>
     </div>
 
+    <!-- YouTube Upload Section -->
+    <div class="card">
+        <h2>YouTube Auto Post</h2>
+
+        <p class="muted">
+            Upload videos to your connected YouTube Channel.
+        </p>
+
+        <div id="youtubeMessage" aria-live="polite"></div>
+
+        <div class="channel-status">
+            <strong>Connection Status:</strong>
+            <span id="youtubeConnection">Checking...</span>
+        </div>
+
+        <label for="youtubeAccount">Connected YouTube Channel</label>
+        <select id="youtubeAccount">
+            <option value="">Loading channels...</option>
+        </select>
+
+        <p class="help-text">
+            Only your own connected YouTube channels are available here.
+        </p>
+
+        <form id="youtubeUploadForm">
+
+            <label for="youtubeVideo">Select MP4 Video</label>
+            <input
+                type="file"
+                id="youtubeVideo"
+                name="video"
+                accept="video/mp4,.mp4"
+                required
+            >
+
+            <label for="youtubeTitle">Video Title</label>
+            <input
+                type="text"
+                id="youtubeTitle"
+                maxlength="100"
+                placeholder="Enter video title"
+                required
+            >
+
+            <label for="youtubeDescription">Description</label>
+            <textarea
+                id="youtubeDescription"
+                placeholder="Write your YouTube video description"
+            ></textarea>
+
+            <label for="youtubeTags">Tags</label>
+            <input
+                type="text"
+                id="youtubeTags"
+                placeholder="AI, ReelsBoost, Technology"
+            >
+
+            <p class="help-text">
+                Separate tags using commas.
+            </p>
+
+            <label for="youtubePrivacy">Publishing Privacy</label>
+            <select id="youtubePrivacy">
+                <option value="private">Private</option>
+                <option value="public">Public</option>
+                <option value="unlisted">Unlisted</option>
+            </select>
+
+            <label for="youtubeSchedule">
+                Schedule Publishing (Optional)
+            </label>
+            <input
+                type="datetime-local"
+                id="youtubeSchedule"
+            >
+
+            <p class="help-text">
+                Leave this field empty for immediate publishing.
+                Scheduled videos are uploaded as Private and published
+                at the selected time by YouTube.
+            </p>
+
+            <button
+                type="submit"
+                class="upload-button"
+                id="youtubeUploadButton"
+            >
+                Upload to YouTube
+            </button>
+
+        </form>
+    </div>
+
     <div class="card">
         <h2>Quick Links</h2>
         <p><a href="/signup">Signup Page</a></p>
         <p><a href="/login">Login Page</a></p>
+        <p>
+            <a href="/api/social/youtube/connect">
+                Connect YouTube Account
+            </a>
+        </p>
     </div>
 
 </div>
@@ -194,17 +346,19 @@ async function loadDashboard() {
         }
 
         if (!response.ok) {
-            throw new Error(data.error || "Dashboard loading failed");
+            throw new Error(
+                data.error || "Dashboard loading failed"
+            );
         }
 
         document.getElementById("name").textContent =
             data.user.name || "User";
 
         document.getElementById("email").textContent =
-            data.user.email;
+            data.user.email || "";
 
         document.getElementById("plan").textContent =
-            data.subscription.plan.toUpperCase();
+            (data.subscription.plan || "free").toUpperCase();
 
         document.getElementById("status").textContent =
             "Status: " + data.subscription.status;
@@ -228,28 +382,271 @@ async function loadDashboard() {
             "Usage period: " + data.usage.period;
 
         document.getElementById("studio").textContent =
-            data.features.ai_content_studio ? "Available" : "Unavailable";
+            data.features.ai_content_studio
+                ? "Available" : "Unavailable";
 
         document.getElementById("agent").textContent =
-            data.features.ai_agent ? "Available" : "Unavailable";
+            data.features.ai_agent
+                ? "Available" : "Unavailable";
 
         document.getElementById("calendar").textContent =
-            data.features.content_calendar ? "Available" : "Unavailable";
+            data.features.content_calendar
+                ? "Available" : "Unavailable";
 
         document.getElementById("analytics").textContent =
-            data.features.analytics ? "Available" : "Unavailable";
+            data.features.analytics
+                ? "Available" : "Unavailable";
 
     } catch (error) {
         message.textContent = error.message;
     }
 }
 
+
+async function loadYoutubeAccounts() {
+    const select = document.getElementById("youtubeAccount");
+    const connection = document.getElementById("youtubeConnection");
+
+    try {
+        const response = await fetch(
+            "/api/social/youtube/status",
+            {
+                credentials: "same-origin"
+            }
+        );
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message || "Unable to check YouTube connection"
+            );
+        }
+
+        const accounts = data.accounts || [];
+
+        select.replaceChildren();
+
+        if (accounts.length === 0) {
+            connection.textContent = "Not connected";
+
+            const option = document.createElement("option");
+            option.value = "";
+            option.textContent = "No connected YouTube channel";
+
+            select.appendChild(option);
+            return;
+        }
+
+        connection.textContent = "Connected";
+
+        accounts.forEach(account => {
+            if (!account.connected) return;
+
+            const option = document.createElement("option");
+
+            option.value = account.account_id;
+            option.textContent = account.account_name;
+
+            select.appendChild(option);
+        });
+
+        if (select.options.length === 0) {
+            connection.textContent = "Not connected";
+        }
+
+    } catch (error) {
+        connection.textContent = "Unable to check";
+        select.replaceChildren();
+
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Could not load channels";
+
+        select.appendChild(option);
+
+        showYoutubeMessage(error.message, false);
+    }
+}
+
+
+function showYoutubeMessage(message, success) {
+    const element = document.getElementById("youtubeMessage");
+
+    element.textContent = message;
+    element.className = success ? "success-message" : "";
+}
+
+
+document.getElementById("youtubeUploadForm")
+    .addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const button = document.getElementById(
+        "youtubeUploadButton"
+    );
+
+    const video = document.getElementById(
+        "youtubeVideo"
+    ).files[0];
+
+    const accountId = document.getElementById(
+        "youtubeAccount"
+    ).value;
+
+    const title = document.getElementById(
+        "youtubeTitle"
+    ).value.trim();
+
+    if (!accountId) {
+        showYoutubeMessage(
+            "Please connect a YouTube channel first.",
+            false
+        );
+        return;
+    }
+
+    if (!video || !video.name.toLowerCase().endsWith(".mp4")) {
+        showYoutubeMessage(
+            "Please select a valid MP4 video.",
+            false
+        );
+        return;
+    }
+
+    if (!title) {
+        showYoutubeMessage(
+            "Video title is required.",
+            false
+        );
+        return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("video", video);
+    formData.append("account_id", accountId);
+    formData.append("title", title);
+
+    formData.append(
+        "description",
+        document.getElementById("youtubeDescription").value
+    );
+
+    const tags = document.getElementById(
+        "youtubeTags"
+    ).value
+        .split(",")
+        .map(tag => tag.trim())
+        .filter(Boolean);
+
+    formData.append("tags", JSON.stringify(tags));
+
+    const scheduleValue = document.getElementById(
+        "youtubeSchedule"
+    ).value;
+
+    const privacy = document.getElementById(
+        "youtubePrivacy"
+    ).value;
+
+    formData.append("privacy_status", privacy);
+
+    if (scheduleValue) {
+        const scheduleDate = new Date(scheduleValue);
+
+        if (Number.isNaN(scheduleDate.getTime()) ||
+            scheduleDate <= new Date()) {
+
+            showYoutubeMessage(
+                "Please select a future publishing time.",
+                false
+            );
+            return;
+        }
+
+        formData.append(
+            "publish_at",
+            scheduleDate.toISOString()
+        );
+    }
+
+    button.disabled = true;
+    button.textContent = "Uploading...";
+
+    showYoutubeMessage(
+        "Your video is being uploaded. Please wait...",
+        true
+    );
+
+    try {
+        const response = await fetch(
+            "/api/youtube/upload",
+            {
+                method: "POST",
+                credentials: "same-origin",
+                body: formData
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "YouTube upload failed"
+            );
+        }
+
+        showYoutubeMessage(
+            result.scheduled
+                ? "Video uploaded and scheduled successfully!"
+                : "Video uploaded successfully!",
+            true
+        );
+
+        const link = document.createElement("a");
+        link.href = result.video_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open YouTube Video";
+
+        document.getElementById(
+            "youtubeMessage"
+        ).appendChild(document.createElement("br"));
+
+        document.getElementById(
+            "youtubeMessage"
+        ).appendChild(link);
+
+        document.getElementById(
+            "youtubeUploadForm"
+        ).reset();
+
+    } catch (error) {
+        showYoutubeMessage(error.message, false);
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Upload to YouTube";
+    }
+});
+
+
 async function logout() {
     try {
-        const response = await fetch("/api/auth/logout", {
-            method: "POST",
-            credentials: "same-origin"
-        });
+        const response = await fetch(
+            "/api/auth/logout",
+            {
+                method: "POST",
+                credentials: "same-origin"
+            }
+        );
 
         if (!response.ok) {
             throw new Error("Logout failed");
@@ -258,12 +655,16 @@ async function logout() {
         window.location.href = "/login";
 
     } catch (error) {
-        document.getElementById("message").textContent = error.message;
+        document.getElementById("message").textContent =
+            error.message;
     }
 }
 
+
 loadDashboard();
+loadYoutubeAccounts();
 </script>
 
 </body>
 </html>
+
