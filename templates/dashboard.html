@@ -122,9 +122,7 @@
             resize: vertical;
         }
 
-        input[type="file"] {
-            padding: 10px;
-        }
+        input[type="file"] { padding: 10px; }
 
         .upload-button {
             margin-top: 20px;
@@ -144,6 +142,27 @@
             color: #aebbd0;
             font-size: 13px;
             line-height: 1.6;
+        }
+
+        .youtube-lock {
+            background: #382d19;
+            border: 1px solid #b88936;
+            color: #ffd98a;
+            padding: 16px;
+            border-radius: 10px;
+            margin: 15px 0;
+            line-height: 1.6;
+        }
+
+        fieldset {
+            border: none;
+            padding: 0;
+            margin: 0;
+            min-width: 0;
+        }
+
+        fieldset:disabled {
+            opacity: 0.45;
         }
 
         @media (max-width: 600px) {
@@ -222,7 +241,7 @@
         <p>Analytics: <span id="analytics">Loading...</span></p>
     </div>
 
-    <!-- YouTube Upload Section -->
+    <!-- YouTube Auto Post -->
     <div class="card">
         <h2>YouTube Auto Post</h2>
 
@@ -232,87 +251,109 @@
 
         <div id="youtubeMessage" aria-live="polite"></div>
 
+        <div id="youtubeLock" class="youtube-lock">
+            <strong>YouTube Auto Post is Locked</strong>
+            <p>
+                YouTube Auto Post and Scheduling require
+                a Pro or Business subscription.
+            </p>
+            <p>
+                Upgrade your plan to unlock this feature.
+            </p>
+        </div>
+
         <div class="channel-status">
             <strong>Connection Status:</strong>
             <span id="youtubeConnection">Checking...</span>
         </div>
 
-        <label for="youtubeAccount">Connected YouTube Channel</label>
-        <select id="youtubeAccount">
-            <option value="">Loading channels...</option>
-        </select>
+        <fieldset id="youtubeUploadFields" disabled>
 
-        <p class="help-text">
-            Only your own connected YouTube channels are available here.
-        </p>
+            <label for="youtubeAccount">
+                Connected YouTube Channel
+            </label>
 
-        <form id="youtubeUploadForm">
-
-            <label for="youtubeVideo">Select MP4 Video</label>
-            <input
-                type="file"
-                id="youtubeVideo"
-                name="video"
-                accept="video/mp4,.mp4"
-                required
-            >
-
-            <label for="youtubeTitle">Video Title</label>
-            <input
-                type="text"
-                id="youtubeTitle"
-                maxlength="100"
-                placeholder="Enter video title"
-                required
-            >
-
-            <label for="youtubeDescription">Description</label>
-            <textarea
-                id="youtubeDescription"
-                placeholder="Write your YouTube video description"
-            ></textarea>
-
-            <label for="youtubeTags">Tags</label>
-            <input
-                type="text"
-                id="youtubeTags"
-                placeholder="AI, ReelsBoost, Technology"
-            >
-
-            <p class="help-text">
-                Separate tags using commas.
-            </p>
-
-            <label for="youtubePrivacy">Publishing Privacy</label>
-            <select id="youtubePrivacy">
-                <option value="private">Private</option>
-                <option value="public">Public</option>
-                <option value="unlisted">Unlisted</option>
+            <select id="youtubeAccount">
+                <option value="">Loading channels...</option>
             </select>
 
-            <label for="youtubeSchedule">
-                Schedule Publishing (Optional)
-            </label>
-            <input
-                type="datetime-local"
-                id="youtubeSchedule"
-            >
-
             <p class="help-text">
-                Leave this field empty for immediate publishing.
-                Scheduled videos are uploaded as Private and published
-                at the selected time by YouTube.
+                Only your own connected YouTube channels
+                are available here.
             </p>
 
-            <button
-                type="submit"
-                class="upload-button"
-                id="youtubeUploadButton"
-            >
-                Upload to YouTube
-            </button>
+            <form id="youtubeUploadForm">
 
-        </form>
+                <label for="youtubeVideo">Select MP4 Video</label>
+                <input
+                    type="file"
+                    id="youtubeVideo"
+                    name="video"
+                    accept="video/mp4,.mp4"
+                    required
+                >
+
+                <label for="youtubeTitle">Video Title</label>
+                <input
+                    type="text"
+                    id="youtubeTitle"
+                    maxlength="100"
+                    placeholder="Enter video title"
+                    required
+                >
+
+                <label for="youtubeDescription">Description</label>
+                <textarea
+                    id="youtubeDescription"
+                    placeholder="Write your YouTube video description"
+                ></textarea>
+
+                <label for="youtubeTags">Tags</label>
+                <input
+                    type="text"
+                    id="youtubeTags"
+                    placeholder="AI, ReelsBoost, Technology"
+                >
+
+                <p class="help-text">
+                    Separate tags using commas.
+                </p>
+
+                <label for="youtubePrivacy">
+                    Publishing Privacy
+                </label>
+
+                <select id="youtubePrivacy">
+                    <option value="private">Private</option>
+                    <option value="public">Public</option>
+                    <option value="unlisted">Unlisted</option>
+                </select>
+
+                <label for="youtubeSchedule">
+                    Schedule Publishing (Optional)
+                </label>
+
+                <input
+                    type="datetime-local"
+                    id="youtubeSchedule"
+                >
+
+                <p class="help-text">
+                    Leave this field empty for immediate publishing.
+                    Scheduled videos are uploaded as Private and
+                    published at the selected time by YouTube.
+                </p>
+
+                <button
+                    type="submit"
+                    class="upload-button"
+                    id="youtubeUploadButton"
+                >
+                    Upload to YouTube
+                </button>
+
+            </form>
+        </fieldset>
     </div>
 
     <div class="card">
@@ -329,6 +370,9 @@
 </div>
 
 <script>
+
+let youtubePlanAllowed = false;
+
 async function loadDashboard() {
     const message = document.getElementById("message");
 
@@ -357,11 +401,34 @@ async function loadDashboard() {
         document.getElementById("email").textContent =
             data.user.email || "";
 
+        const currentPlan = String(
+            data.subscription.plan || "free"
+        ).toLowerCase();
+
         document.getElementById("plan").textContent =
-            (data.subscription.plan || "free").toUpperCase();
+            currentPlan.toUpperCase();
 
         document.getElementById("status").textContent =
             "Status: " + data.subscription.status;
+
+        // YouTube Auto Post plan access
+        youtubePlanAllowed = [
+            "pro",
+            "business"
+        ].includes(currentPlan);
+
+        document.getElementById("youtubeLock").hidden =
+            youtubePlanAllowed;
+
+        document.getElementById(
+            "youtubeUploadFields"
+        ).disabled = !youtubePlanAllowed;
+
+        document.getElementById(
+            "youtubeUploadButton"
+        ).textContent = youtubePlanAllowed
+            ? "Upload to YouTube"
+            : "Upgrade to Pro or Business";
 
         const used = Number(data.usage.reels_used || 0);
         const limit = Number(data.usage.monthly_limit || 0);
@@ -369,7 +436,8 @@ async function loadDashboard() {
 
         document.getElementById("used").textContent = used;
         document.getElementById("limit").textContent = limit;
-        document.getElementById("remaining").textContent = remaining;
+        document.getElementById("remaining").textContent =
+            remaining;
 
         const percentage = limit > 0
             ? Math.min(100, (used / limit) * 100)
@@ -399,6 +467,12 @@ async function loadDashboard() {
 
     } catch (error) {
         message.textContent = error.message;
+
+        document.getElementById("youtubeLock").hidden = false;
+
+        document.getElementById(
+            "youtubeUploadFields"
+        ).disabled = true;
     }
 }
 
@@ -432,7 +506,13 @@ async function loadYoutubeAccounts() {
 
         select.replaceChildren();
 
-        if (accounts.length === 0) {
+        const connectedAccounts = accounts.filter(
+            account =>
+                account.platform === "youtube" &&
+                account.connected
+        );
+
+        if (connectedAccounts.length === 0) {
             connection.textContent = "Not connected";
 
             const option = document.createElement("option");
@@ -445,9 +525,7 @@ async function loadYoutubeAccounts() {
 
         connection.textContent = "Connected";
 
-        accounts.forEach(account => {
-            if (!account.connected) return;
-
+        connectedAccounts.forEach(account => {
             const option = document.createElement("option");
 
             option.value = account.account_id;
@@ -455,10 +533,6 @@ async function loadYoutubeAccounts() {
 
             select.appendChild(option);
         });
-
-        if (select.options.length === 0) {
-            connection.textContent = "Not connected";
-        }
 
     } catch (error) {
         connection.textContent = "Unable to check";
@@ -487,6 +561,14 @@ document.getElementById("youtubeUploadForm")
     .addEventListener("submit", async function(event) {
 
     event.preventDefault();
+
+    if (!youtubePlanAllowed) {
+        showYoutubeMessage(
+            "YouTube Auto Post requires Pro or Business plan.",
+            false
+        );
+        return;
+    }
 
     const button = document.getElementById(
         "youtubeUploadButton"
@@ -539,9 +621,7 @@ document.getElementById("youtubeUploadForm")
         document.getElementById("youtubeDescription").value
     );
 
-    const tags = document.getElementById(
-        "youtubeTags"
-    ).value
+    const tags = document.getElementById("youtubeTags").value
         .split(",")
         .map(tag => tag.trim())
         .filter(Boolean);
@@ -561,9 +641,10 @@ document.getElementById("youtubeUploadForm")
     if (scheduleValue) {
         const scheduleDate = new Date(scheduleValue);
 
-        if (Number.isNaN(scheduleDate.getTime()) ||
-            scheduleDate <= new Date()) {
-
+        if (
+            Number.isNaN(scheduleDate.getTime()) ||
+            scheduleDate <= new Date()
+        ) {
             showYoutubeMessage(
                 "Please select a future publishing time.",
                 false
@@ -610,19 +691,22 @@ document.getElementById("youtubeUploadForm")
             true
         );
 
-        const link = document.createElement("a");
-        link.href = result.video_url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "Open YouTube Video";
+        if (result.video_url) {
+            const link = document.createElement("a");
 
-        document.getElementById(
-            "youtubeMessage"
-        ).appendChild(document.createElement("br"));
+            link.href = result.video_url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "Open YouTube Video";
 
-        document.getElementById(
-            "youtubeMessage"
-        ).appendChild(link);
+            document.getElementById(
+                "youtubeMessage"
+            ).appendChild(document.createElement("br"));
+
+            document.getElementById(
+                "youtubeMessage"
+            ).appendChild(link);
+        }
 
         document.getElementById(
             "youtubeUploadForm"
@@ -633,7 +717,10 @@ document.getElementById("youtubeUploadForm")
 
     } finally {
         button.disabled = false;
-        button.textContent = "Upload to YouTube";
+
+        button.textContent = youtubePlanAllowed
+            ? "Upload to YouTube"
+            : "Upgrade to Pro or Business";
     }
 });
 
@@ -663,6 +750,7 @@ async function logout() {
 
 loadDashboard();
 loadYoutubeAccounts();
+
 </script>
 
 </body>
