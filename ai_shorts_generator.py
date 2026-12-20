@@ -11,13 +11,15 @@ from voice_generator import generate_mixed_voice
 logger = logging.getLogger("ReelsBoost")
 
 OUTPUT_FOLDER = "outputs"
-VIDEO_WIDTH = 1080
-VIDEO_HEIGHT = 1920
-FPS = 24
+
+# Lightweight vertical video settings
+VIDEO_WIDTH = 720
+VIDEO_HEIGHT = 1280
+FPS = 20
 
 
 def _valid_file(path):
-    return bool(path and os.path.isfile(path))
+    return bool(path and os.path.isfile(path) and os.path.getsize(path) > 0)
 
 
 def _escape_subtitle_path(path):
@@ -37,24 +39,24 @@ def generate_ai_short(
     duration=45
 ):
     """
-    Creates a vertical AI Short using supplied images,
-    mixed Bengali-English voice, optional music and subtitles.
+    Creates a lightweight 9:16 AI Short.
 
-    Script example:
-    [BN] আজ আমরা একটি নতুন AI টুল সম্পর্কে জানব।
-    [EN] This tool can help you create amazing videos.
+    Supports:
+    - Bengali + English mixed AI voice
+    - 1 to 8 supplied images
+    - Optional background music
+    - Optional SRT subtitles
     """
 
     audio_files = []
+    output_path = None
 
     try:
-        # Validate duration
         duration = int(duration)
 
         if duration < 30 or duration > 60:
             raise ValueError("Duration must be between 30 and 60 seconds")
 
-        # Validate images
         images = [
             path for path in (image_paths or [])
             if _valid_file(path)
@@ -62,6 +64,9 @@ def generate_ai_short(
 
         if not images:
             raise ValueError("At least one valid image is required")
+
+        if len(images) > 8:
+            raise ValueError("Maximum 8 images are allowed")
 
         if not script or not script.strip():
             raise ValueError("Video script is required")
@@ -79,7 +84,9 @@ def generate_ai_short(
             f"ai_short_{uuid.uuid4().hex[:12]}.mp4"
         )
 
-        # Generate mixed Bengali-English voice
+        # Generate Bengali + English AI voice
+        logger.info("Generating mixed Bengali-English voice")
+
         voice_path = generate_mixed_voice(script)
 
         if not _valid_file(voice_path):
@@ -89,27 +96,35 @@ def generate_ai_short(
 
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
-        command = [ffmpeg, "-y"]
+        command = [
+            ffmpeg,
+            "-y",
+            "-hide_banner",
+            "-loglevel", "error",
+            "-filter_complex_threads", "1"
+        ]
 
-        # Divide video duration between images
+        # Divide video duration equally between images
         image_duration = duration / len(images)
 
         for image in images:
             command.extend([
                 "-loop", "1",
+                "-framerate", str(FPS),
                 "-t", str(image_duration),
                 "-i", image
             ])
 
-        # Add voice
+        # Voice input
         voice_index = len(images)
         command.extend(["-i", voice_path])
 
-        # Add optional background music
+        # Optional background music
         music_index = None
 
         if music_path:
             music_index = voice_index + 1
+
             command.extend([
                 "-stream_loop", "-1",
                 "-i", music_path
@@ -117,19 +132,20 @@ def generate_ai_short(
 
         filters = []
 
-        # Prepare each image for vertical video
+        # Resize images to lightweight vertical resolution
         for index in range(len(images)):
             filters.append(
                 f"[{index}:v]"
-                "scale=1080:1920:"
+                f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:"
                 "force_original_aspect_ratio=increase,"
-                "crop=1080:1920,"
+                f"crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},"
                 "setsar=1,"
-                "fps=24,"
+                f"fps={FPS},"
                 "format=yuv420p"
                 f"[v{index}]"
             )
 
+        # Join all image clips
         image_inputs = "".join(
             f"[v{index}]"
             for index in range(len(images))
@@ -155,65 +171,60 @@ def generate_ai_short(
 
             video_label = "[vout]"
 
-        # Voice audio
+        # Make voice last for the full video duration
         if music_index is not None:
             filters.append(
                 f"[{voice_index}:a]"
-                "volume=1.0[voice];"
+                "volume=1.0,"
+                f"apad,atrim=duration={duration}"
+                "[voice];"
                 f"[{music_index}:a]"
-                "volume=0.12[music];"
+                "volume=0.12,"
+                f"atrim=duration={duration}"
+                "[music];"
                 "[voice][music]"
-                "amix=inputs=2:duration=first:"
+                "amix=inputs=2:duration=longest:"
                 "dropout_transition=2,"
-                f"atrim=duration={duration}[audio]"
+                f"atrim=duration={duration}"
+                "[audio]"
             )
         else:
             filters.append(
                 f"[{voice_index}:a]"
-                f"apad,atrim=duration={duration}[audio]"
+                f"apad,atrim=duration={duration}"
+                "[audio]"
             )
 
         command.extend([
             "-filter_complex",
             ";".join(filters),
 
-            "-map",
-            video_label,
+            "-map", video_label,
+            "-map", "[audio]",
 
-            "-map",
-            "[audio]",
+            "-t", str(duration),
+            "-r", str(FPS),
 
-            "-t",
-            str(duration),
+            "-c:v", "libx264",
+            "-preset", "ultrafast",
+            "-crf", "28",
+            "-threads", "1",
 
-            "-r",
-            str(FPS),
+            "-pix_fmt", "yuv420p",
 
-            "-c:v",
-            "libx264",
+            "-c:a", "aac",
+            "-b:a", "96k",
 
-            "-preset",
-            "ultrafast",
-
-            "-threads",
-            "1",
-
-            "-pix_fmt",
-            "yuv420p",
-
-            "-c:a",
-            "aac",
-
-            "-b:a",
-            "128k",
-
-            "-movflags",
-            "+faststart",
+            "-max_muxing_queue_size", "512",
+            "-movflags", "+faststart",
 
             output_path
         ])
 
-        logger.info("Starting AI Short rendering")
+        logger.info(
+            "Starting lightweight AI Short rendering: %s seconds",
+            duration
+        )
 
         result = subprocess.run(
             command,
@@ -224,20 +235,27 @@ def generate_ai_short(
 
         if result.returncode != 0:
             logger.error(
-                "AI Short FFmpeg error: %s",
-                result.stderr[-5000:]
+                "FFmpeg rendering failed: %s",
+                (result.stderr or "")[-5000:]
             )
             return None
 
         if not _valid_file(output_path):
-            raise RuntimeError("AI Short MP4 was not created")
+            raise RuntimeError("Generated MP4 is missing or empty")
 
-        if os.path.getsize(output_path) == 0:
-            raise RuntimeError("Generated MP4 is empty")
+        file_size = os.path.getsize(output_path)
 
-        logger.info("AI Short generated: %s", output_path)
+        logger.info(
+            "AI Short generated successfully: %s (%s bytes)",
+            output_path,
+            file_size
+        )
 
         return output_path
+
+    except subprocess.TimeoutExpired:
+        logger.exception("AI Short rendering exceeded 600 seconds")
+        return None
 
     except Exception:
         logger.exception("AI Short generation failed")
@@ -250,5 +268,7 @@ def generate_ai_short(
                 if os.path.isfile(path):
                     os.remove(path)
             except OSError:
-                logger.warning("Could not remove temporary audio")
+                logger.warning("Could not remove temporary voice file")
+
+
                 
