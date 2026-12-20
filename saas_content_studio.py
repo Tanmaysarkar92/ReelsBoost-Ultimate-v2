@@ -1,7 +1,10 @@
 
 import os
+import logging
 from flask import Blueprint, request, jsonify, session
 from groq import Groq
+
+logger = logging.getLogger("ReelsBoost")
 
 content_studio = Blueprint(
     "content_studio",
@@ -11,32 +14,37 @@ content_studio = Blueprint(
 
 ALLOWED_TASKS = {
     "caption": "Write an engaging social media caption.",
-    "script": "Create a short vertical video reel script.",
-    "hashtags": "Generate relevant and effective hashtags.",
-    "ideas": "Generate creative social media content ideas.",
-    "description": "Write an engaging YouTube video description."
+    "script": "Create a short vertical video script.",
+    "hashtags": "Generate relevant hashtags.",
+    "ideas": "Generate creative content ideas.",
+    "description": "Write a YouTube description.",
+    "shorts": "Create a complete YouTube Shorts production script."
 }
 
 SYSTEM_PROMPT = """
-You are ReelsBoost AI Content Studio.
+You are the professional AI scriptwriter for
+Sarkar AI Quantum.
 
-You understand Bengali, Banglish and English.
+Create original, engaging AI and technology content.
 
-Create original, engaging and professional social media content.
+Default language: Bengali mixed naturally with English.
 
-Support:
-- Facebook Reels
-- YouTube Shorts
-- Instagram Reels
-- Real estate marketing
-- Business promotion
-- Personal brands
+For YouTube Shorts:
+1. Start with a powerful 3-second hook.
+2. Write a 30-60 second voiceover.
+3. Divide the video into clear scenes.
+4. Suggest suitable visual ideas for every scene.
+5. Provide short subtitle text.
+6. End with a natural subscribe call-to-action.
+7. Provide an attractive YouTube title.
+8. Provide a useful description and hashtags.
 
-Follow the user's requested language.
-Make content clear, engaging and ready to edit.
-Never invent property specifications or business facts.
+Use simple Bengali with natural English technical terms.
+Keep facts accurate. Never invent statistics or news.
+Do not copy existing creators' scripts.
+
+Output in a clean, structured format.
 """
-
 
 @content_studio.route("/generate", methods=["POST"])
 def generate_content():
@@ -45,28 +53,43 @@ def generate_content():
 
     if not user_id:
         return jsonify({
+            "success": False,
             "error": "Please login first"
         }), 401
 
     data = request.get_json(silent=True) or {}
 
-    task = str(data.get("task", "caption")).lower().strip()
-    topic = str(data.get("topic", "")).strip()
-    language = str(data.get("language", "Bengali")).strip()
-    platform = str(data.get("platform", "Facebook")).strip()
+    task = str(
+        data.get("task", "caption")
+    ).lower().strip()
+
+    topic = str(
+        data.get("topic", "")
+    ).strip()
+
+    language = str(
+        data.get("language", "Bengali + English")
+    ).strip()
+
+    platform = str(
+        data.get("platform", "YouTube Shorts")
+    ).strip()
 
     if task not in ALLOWED_TASKS:
         return jsonify({
+            "success": False,
             "error": "Unsupported content task"
         }), 400
 
     if not topic:
         return jsonify({
-            "error": "Please enter a topic or content description"
+            "success": False,
+            "error": "Please enter a topic"
         }), 400
 
     if len(topic) > 4000:
         return jsonify({
+            "success": False,
             "error": "Topic is too long"
         }), 400
 
@@ -74,17 +97,29 @@ def generate_content():
 
     if not api_key:
         return jsonify({
+            "success": False,
             "error": "AI service is not configured"
         }), 503
 
     prompt = f"""
 Task: {ALLOWED_TASKS[task]}
 
+Channel: Sarkar AI Quantum
 Platform: {platform}
 Language: {language}
 Topic: {topic}
 
-Create the requested content.
+If the task is shorts, create:
+- Hook
+- Voiceover script
+- Scene-by-scene visual suggestions
+- Subtitle lines
+- YouTube title
+- Description
+- Hashtags
+- Subscribe call-to-action
+
+Make the output ready for video production.
 """
 
     try:
@@ -105,15 +140,17 @@ Create the requested content.
                     "content": prompt
                 }
             ],
-            temperature=0.8,
-            max_tokens=1800
+            temperature=0.7,
+            max_tokens=2500
         )
 
         result = response.choices[0].message.content
 
+        if not result:
+            raise ValueError("Empty AI response")
+
         return jsonify({
             "success": True,
-            "user_id": user_id,
             "task": task,
             "platform": platform,
             "language": language,
@@ -121,6 +158,13 @@ Create the requested content.
         })
 
     except Exception:
+        logger.exception(
+            "Content generation failed for user_id=%s",
+            user_id
+        )
+
         return jsonify({
+            "success": False,
             "error": "Content generation is temporarily unavailable"
         }), 503
+        
