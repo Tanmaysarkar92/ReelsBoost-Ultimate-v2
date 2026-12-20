@@ -17,6 +17,7 @@ from saas_content_studio import content_studio
 from saas_database import init_db as init_saas_db
 from services.youtube_oauth import youtube_oauth
 from services.youtube_routes import youtube_routes
+from services.ai_shorts_routes import ai_shorts_routes
 from config import (
     VERIFY_TOKEN,
     META_ACCESS_TOKEN,
@@ -107,6 +108,7 @@ app.register_blueprint(saas_agent)
 app.register_blueprint(content_studio)
 app.register_blueprint(youtube_oauth)
 app.register_blueprint(youtube_routes)
+app.register_blueprint(ai_shorts_routes)
 init_saas_db()
 @app.route("/content-studio")
 def content_studio_page():
