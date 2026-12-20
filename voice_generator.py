@@ -1,3 +1,4 @@
+
 import os
 import asyncio
 import logging
@@ -7,89 +8,76 @@ import edge_tts
 
 logger = logging.getLogger("ReelsBoost")
 
+OUTPUT_FOLDER = "outputs"
 
-# ============================================================
-# MICROSOFT EDGE TTS VOICE
-# ============================================================
+VOICE_OPTIONS = {
+    "bengali": "bn-IN-TanishaaNeural",
+    "english": "en-IN-NeerjaExpressiveNeural",
+    "hindi": "hi-IN-SwaraNeural",
+}
 
-VOICE = "en-US-AriaNeural"
 
-
-# ============================================================
-# GENERATE VOICE
-# ============================================================
-
-def generate_voice(text):
-
+def generate_voice(
+    text,
+    language="bengali"
+):
     try:
+        if not text or not text.strip():
+            raise ValueError("Voice text cannot be empty")
 
-        # ====================================================
-        # OUTPUT FOLDER
-        # ====================================================
+        language = str(language).lower().strip()
+
+        voice = VOICE_OPTIONS.get(
+            language,
+            VOICE_OPTIONS["bengali"]
+        )
 
         os.makedirs(
-            "outputs",
+            OUTPUT_FOLDER,
             exist_ok=True
         )
 
-        # ====================================================
-        # UNIQUE AUDIO FILE
-        # ====================================================
-
-        unique_id = uuid.uuid4().hex[:8]
-
         output_path = os.path.join(
-            "outputs",
-            f"voice_{unique_id}.mp3"
+            OUTPUT_FOLDER,
+            f"voice_{uuid.uuid4().hex[:10]}.mp3"
         )
-
-        logger.info(
-            f"🎤 Generating Edge TTS voice..."
-        )
-
-        # ====================================================
-        # ASYNC TTS
-        # ====================================================
 
         async def create_voice():
-
             communicate = edge_tts.Communicate(
                 text=text,
-                voice=VOICE
+                voice=voice
             )
 
-            await communicate.save(
-                output_path
-            )
+            await communicate.save(output_path)
 
-        asyncio.run(
-            create_voice()
-        )
+        asyncio.run(create_voice())
 
-        # ====================================================
-        # VERIFY FILE
-        # ====================================================
+        if not os.path.isfile(output_path):
+            raise RuntimeError("Voice file was not created")
 
-        if not os.path.exists(
-            output_path
-        ):
-
-            logger.error(
-                "❌ TTS file was not created"
-            )
-
-            return None
+        if os.path.getsize(output_path) == 0:
+            raise RuntimeError("Generated voice file is empty")
 
         logger.info(
-            f"✅ Voice Generated Successfully: {output_path}"
+            "Voice generated successfully: %s",
+            output_path
         )
 
         return output_path
 
-    except Exception as e:
-
-        logger.exception(
-            f"❌ TTS Error: {e}"
-        )
-
+    except Exception:
+        logger.exception("Voice generation failed")
         return None
+
+
+def generate_bengali_voice(text):
+    return generate_voice(text, "bengali")
+
+
+def generate_english_voice(text):
+    return generate_voice(text, "english")
+
+
+def generate_hindi_voice(text):
+    return generate_voice(text, "hindi")
+    
