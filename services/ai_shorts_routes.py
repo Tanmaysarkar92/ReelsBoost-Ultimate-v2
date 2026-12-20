@@ -1,9 +1,9 @@
 
 import os
-import uuid
 import shutil
 import logging
 import tempfile
+import hmac
 
 from flask import (
     Blueprint,
@@ -43,11 +43,18 @@ def allowed_extension(filename, allowed):
 
 
 def cleanup_folder(folder):
-    try:
-        if folder and os.path.isdir(folder):
-            shutil.rmtree(folder, ignore_errors=True)
-    except Exception:
-        logger.exception("AI Shorts temporary cleanup failed")
+    if folder and os.path.isdir(folder):
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def is_authorized_owner():
+    user_id = str(session.get("user_id") or "")
+    owner_id = str(os.getenv("REELSBOOST_OWNER_USER_ID") or "")
+
+    if not user_id or not owner_id:
+        return False
+
+    return hmac.compare_digest(user_id, owner_id)
 
 
 @ai_shorts_routes.route("/generate", methods=["POST"])
@@ -58,6 +65,13 @@ def generate_short():
             "success": False,
             "error": "Please login first"
         }), 401
+
+    # Owner-only internal testing.
+    if not is_authorized_owner():
+        return jsonify({
+            "success": False,
+            "error": "AI Shorts testing is currently restricted."
+        }), 403
 
     if request.content_length and request.content_length > MAX_UPLOAD_SIZE:
         return jsonify({
@@ -72,38 +86,25 @@ def generate_short():
         script = (request.form.get("script") or "").strip()
 
         if not script:
-            return jsonify({
-                "success": False,
-                "error": "Please enter your video script"
-            }), 400
+            raise ValueError("Please enter your video script")
 
         if len(script) > MAX_SCRIPT_LENGTH:
-            return jsonify({
-                "success": False,
-                "error": "Script is too long"
-            }), 400
+            raise ValueError("Script is too long")
 
         try:
             duration = int(request.form.get("duration", 45))
         except (TypeError, ValueError):
-            return jsonify({
-                "success": False,
-                "error": "Invalid video duration"
-            }), 400
+            raise ValueError("Invalid video duration")
 
         if duration < 30 or duration > 60:
-            return jsonify({
-                "success": False,
-                "error": "Duration must be between 30 and 60 seconds"
-            }), 400
+            raise ValueError("Duration must be between 30 and 60 seconds")
 
         image_files = request.files.getlist("images")
 
         if not image_files or len(image_files) > MAX_IMAGES:
-            return jsonify({
-                "success": False,
-                "error": "Upload between 1 and 8 images"
-            }), 400
+            raise ValueError("Upload between 1 and 8 images")
+
+        os.makedirs("outputs", exist_ok=True)
 
         temp_folder = tempfile.mkdtemp(
             prefix="ai_short_",
@@ -132,7 +133,6 @@ def generate_short():
 
             image_file.save(image_path)
 
-            # Verify that the uploaded file is a real image.
             try:
                 with Image.open(image_path) as img:
                     img.verify()
@@ -146,7 +146,6 @@ def generate_short():
         if not image_paths:
             raise ValueError("Please upload at least one valid image")
 
-        # Optional background music
         music_path = None
         music_file = request.files.get("music")
 
@@ -168,16 +167,13 @@ def generate_short():
 
             music_file.save(music_path)
 
-        # Optional subtitle file
         subtitle_path = None
         subtitle_file = request.files.get("subtitles")
 
         if subtitle_file and subtitle_file.filename:
 
             if not subtitle_file.filename.lower().endswith(".srt"):
-                raise ValueError(
-                    "Subtitles must be an SRT file"
-                )
+                raise ValueError("Subtitles must be an SRT file")
 
             subtitle_path = os.path.join(
                 temp_folder,
@@ -187,7 +183,7 @@ def generate_short():
             subtitle_file.save(subtitle_path)
 
         logger.info(
-            "AI Short generation requested by user %s",
+            "AI Short generation requested by owner user %s",
             session.get("user_id")
         )
 
@@ -200,9 +196,7 @@ def generate_short():
         )
 
         if not output_path or not os.path.isfile(output_path):
-            raise RuntimeError(
-                "Video generation failed. Please check Render logs."
-            )
+            raise RuntimeError("Video generation failed")
 
         if os.path.getsize(output_path) == 0:
             raise RuntimeError("Generated video is empty")
@@ -214,7 +208,6 @@ def generate_short():
             download_name="reelsboost_ai_short.mp4"
         )
 
-        # Clean temporary files after the response is closed.
         response.call_on_close(
             lambda: cleanup_folder(temp_folder)
         )
@@ -236,7 +229,7 @@ def generate_short():
 
     except Exception:
 
-        logger.exception("AI Short generation route failed")
+        logger.exception("AI Short generation failed")
 
         cleanup_folder(temp_folder)
 
@@ -248,6 +241,6 @@ def generate_short():
 
         return jsonify({
             "success": False,
-            "error": "AI Short generation failed. Please try again."
+            "error": "AI Short generation failed. Please check Render logs."
         }), 500
         
