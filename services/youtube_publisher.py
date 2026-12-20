@@ -28,18 +28,49 @@ YOUTUBE_SCOPES = [
 
 
 def check_youtube_auto_post_plan(user_id):
-    """Allow YouTube Auto Post only for Pro and Business."""
+    """
+    Allow YouTube Auto Post only for active Pro
+    and Business subscriptions.
+    """
 
     with get_db() as db:
         user = db.execute(
-            "SELECT plan FROM users WHERE id = %s",
+            """
+            SELECT
+                u.plan AS user_plan,
+                s.plan AS subscription_plan,
+                s.status AS subscription_status
+            FROM users u
+            LEFT JOIN LATERAL (
+                SELECT plan, status
+                FROM subscriptions
+                WHERE user_id = u.id
+                ORDER BY created_at DESC
+                LIMIT 1
+            ) s ON TRUE
+            WHERE u.id = %s
+            """,
             (user_id,),
         ).fetchone()
 
     if not user:
         raise ValueError("User not found")
 
-    plan_name = str(user["plan"] or "free").lower()
+    subscription_plan = user["subscription_plan"]
+    subscription_status = user["subscription_status"]
+
+    # If a subscription record exists, it must be active.
+    if subscription_plan is not None:
+        if str(subscription_status or "").lower() != "active":
+            raise PermissionError(
+                "An active Pro or Business subscription is required"
+            )
+
+        plan_name = str(subscription_plan).lower()
+
+    else:
+        # Fallback for accounts without a subscription record.
+        plan_name = str(user["user_plan"] or "free").lower()
 
     if not has_feature(plan_name, "youtube_auto_post"):
         raise PermissionError(
@@ -87,7 +118,8 @@ def get_customer_youtube_service(user_id, account_id):
         if credentials.expired:
             if not credentials.refresh_token:
                 raise ValueError(
-                    "YouTube refresh token is unavailable. Reconnect YouTube."
+                    "YouTube refresh token is unavailable. "
+                    "Please reconnect YouTube."
                 )
 
             credentials.refresh(Request())
@@ -129,15 +161,14 @@ def publish_youtube_video(
     """
     Upload a video to the customer's connected YouTube channel.
 
-    publish_at:
-        Optional future datetime or ISO-8601 datetime string.
-        Scheduled videos are uploaded as private and published later.
+    Scheduled videos are uploaded as private with a future
+    publishAt timestamp.
     """
 
-    # Check plan permission
+    # Backend plan verification
     check_youtube_auto_post_plan(user_id)
 
-    # Validate video file
+    # Validate video
     video_file = Path(video_path)
 
     if not video_file.is_file():
@@ -149,23 +180,37 @@ def publish_youtube_video(
     if not title or not str(title).strip():
         raise ValueError("Video title is required")
 
+    title = str(title).strip()
+
+    if len(title) > 100:
+        raise ValueError("YouTube title cannot exceed 100 characters")
+
     tags = tags or []
 
     if not isinstance(tags, list):
         raise ValueError("Tags must be provided as a list")
 
-    # Validate publishing time
+    # Validate scheduled publishing time
     scheduled_time = None
 
     if publish_at:
         if isinstance(publish_at, str):
-            scheduled_time = datetime.fromisoformat(
-                publish_at.replace("Z", "+00:00")
-            )
+            try:
+                scheduled_time = datetime.fromisoformat(
+                    publish_at.replace("Z", "+00:00")
+                )
+            except ValueError as exc:
+                raise ValueError(
+                    "Invalid scheduled publishing time"
+                ) from exc
+
         elif isinstance(publish_at, datetime):
             scheduled_time = publish_at
+
         else:
-            raise ValueError("Invalid scheduled publishing time")
+            raise ValueError(
+                "Invalid scheduled publishing time"
+            )
 
         if scheduled_time.tzinfo is None:
             raise ValueError(
@@ -191,13 +236,17 @@ def publish_youtube_video(
     )
 
     snippet = {
-        "title": str(title).strip(),
+        "title": title,
         "description": str(description or ""),
         "categoryId": str(category_id),
     }
 
     if tags:
-        snippet["tags"] = [str(tag) for tag in tags]
+        snippet["tags"] = [
+            str(tag).strip()
+            for tag in tags
+            if str(tag).strip()
+        ]
 
     status = {
         "privacyStatus": privacy_status,
@@ -264,4 +313,5 @@ def publish_youtube_video(
             user_id,
         )
         raise
+        
         
