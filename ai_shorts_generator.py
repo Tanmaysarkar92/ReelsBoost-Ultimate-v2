@@ -1,7 +1,9 @@
 
 import os
 import uuid
+import shutil
 import logging
+import tempfile
 import subprocess
 
 import imageio_ffmpeg
@@ -12,14 +14,20 @@ logger = logging.getLogger("ReelsBoost")
 
 OUTPUT_FOLDER = "outputs"
 
-# Lightweight vertical video settings
-VIDEO_WIDTH = 720
-VIDEO_HEIGHT = 1280
-FPS = 20
+# Low-memory vertical video settings
+VIDEO_WIDTH = 480
+VIDEO_HEIGHT = 854
+FPS = 15
+MAX_IMAGES = 8
+RENDER_TIMEOUT = 600
 
 
 def _valid_file(path):
-    return bool(path and os.path.isfile(path) and os.path.getsize(path) > 0)
+    return bool(
+        path
+        and os.path.isfile(path)
+        and os.path.getsize(path) > 0
+    )
 
 
 def _escape_subtitle_path(path):
@@ -31,6 +39,27 @@ def _escape_subtitle_path(path):
     )
 
 
+def _run_ffmpeg(command, description):
+    logger.info("%s started", description)
+
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        timeout=RENDER_TIMEOUT
+    )
+
+    if result.returncode != 0:
+        logger.error(
+            "%s failed: %s",
+            description,
+            (result.stderr or "")[-3000:]
+        )
+        raise RuntimeError(description + " failed")
+
+    return True
+
+
 def generate_ai_short(
     image_paths,
     script,
@@ -39,23 +68,27 @@ def generate_ai_short(
     duration=45
 ):
     """
-    Creates a lightweight 9:16 AI Short.
+    Low-memory AI Shorts generator.
 
-    Supports:
+    Features:
     - Bengali + English mixed AI voice
-    - 1 to 8 supplied images
+    - Sequential image rendering
     - Optional background music
     - Optional SRT subtitles
+    - Vertical MP4 output
     """
 
-    audio_files = []
+    voice_path = None
     output_path = None
+    temp_folder = None
 
     try:
         duration = int(duration)
 
         if duration < 30 or duration > 60:
-            raise ValueError("Duration must be between 30 and 60 seconds")
+            raise ValueError(
+                "Duration must be between 30 and 60 seconds"
+            )
 
         images = [
             path for path in (image_paths or [])
@@ -63,10 +96,14 @@ def generate_ai_short(
         ]
 
         if not images:
-            raise ValueError("At least one valid image is required")
+            raise ValueError(
+                "At least one valid image is required"
+            )
 
-        if len(images) > 8:
-            raise ValueError("Maximum 8 images are allowed")
+        if len(images) > MAX_IMAGES:
+            raise ValueError(
+                "Maximum 8 images are allowed"
+            )
 
         if not script or not script.strip():
             raise ValueError("Video script is required")
@@ -84,46 +121,133 @@ def generate_ai_short(
             f"ai_short_{uuid.uuid4().hex[:12]}.mp4"
         )
 
-        # Generate Bengali + English AI voice
+        temp_folder = tempfile.mkdtemp(
+            prefix="short_",
+            dir=OUTPUT_FOLDER
+        )
+
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+        # Generate mixed Bengali-English voice
         logger.info("Generating mixed Bengali-English voice")
 
         voice_path = generate_mixed_voice(script)
 
         if not _valid_file(voice_path):
-            raise RuntimeError("Mixed AI voice generation failed")
+            raise RuntimeError(
+                "Mixed AI voice generation failed"
+            )
 
-        audio_files.append(voice_path)
+        # Render each image separately.
+        # This avoids keeping all image streams in memory.
+        segment_paths = []
+        image_duration = duration / len(images)
 
-        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        for index, image_path in enumerate(images):
 
+            segment_path = os.path.join(
+                temp_folder,
+                f"segment_{index:02d}.mp4"
+            )
+
+            segment_command = [
+                ffmpeg,
+                "-y",
+                "-hide_banner",
+                "-loglevel", "error",
+
+                "-threads", "1",
+                "-filter_threads", "1",
+
+                "-loop", "1",
+                "-framerate", str(FPS),
+                "-i", image_path,
+
+                "-t", str(image_duration),
+
+                "-vf",
+                (
+                    f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:"
+                    "force_original_aspect_ratio=increase,"
+                    f"crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},"
+                    "setsar=1,"
+                    f"fps={FPS},"
+                    "format=yuv420p"
+                ),
+
+                "-an",
+                "-c:v", "libx264",
+                "-preset", "ultrafast",
+                "-crf", "30",
+                "-threads", "1",
+                "-pix_fmt", "yuv420p",
+
+                "-movflags", "+faststart",
+                segment_path
+            ]
+
+            _run_ffmpeg(
+                segment_command,
+                f"Rendering image {index + 1}"
+            )
+
+            if not _valid_file(segment_path):
+                raise RuntimeError(
+                    f"Image segment {index + 1} failed"
+                )
+
+            segment_paths.append(segment_path)
+
+            logger.info(
+                "Image segment %s/%s completed",
+                index + 1,
+                len(images)
+            )
+
+        # Create concat list
+        concat_file = os.path.join(
+            temp_folder,
+            "concat.txt"
+        )
+
+        with open(
+            concat_file,
+            "w",
+            encoding="utf-8"
+        ) as file:
+
+            for segment in segment_paths:
+                safe_segment = (
+                    os.path.abspath(segment)
+                    .replace("\\", "/")
+                    .replace("'", "'\\''")
+                )
+
+                file.write(
+                    f"file '{safe_segment}'\n"
+                )
+
+        # Final video + audio mux
         command = [
             ffmpeg,
             "-y",
             "-hide_banner",
             "-loglevel", "error",
-            "-filter_complex_threads", "1"
+
+            "-threads", "1",
+            "-filter_threads", "1",
+
+            "-f", "concat",
+            "-safe", "0",
+            "-i", concat_file,
+
+            "-i", voice_path
         ]
 
-        # Divide video duration equally between images
-        image_duration = duration / len(images)
-
-        for image in images:
-            command.extend([
-                "-loop", "1",
-                "-framerate", str(FPS),
-                "-t", str(image_duration),
-                "-i", image
-            ])
-
-        # Voice input
-        voice_index = len(images)
-        command.extend(["-i", voice_path])
-
-        # Optional background music
         music_index = None
 
         if music_path:
-            music_index = voice_index + 1
+            music_index = 2
 
             command.extend([
                 "-stream_loop", "-1",
@@ -132,129 +256,97 @@ def generate_ai_short(
 
         filters = []
 
-        # Resize images to lightweight vertical resolution
-        for index in range(len(images)):
-            filters.append(
-                f"[{index}:v]"
-                f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:"
-                "force_original_aspect_ratio=increase,"
-                f"crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},"
-                "setsar=1,"
-                f"fps={FPS},"
-                "format=yuv420p"
-                f"[v{index}]"
-            )
-
-        # Join all image clips
-        image_inputs = "".join(
-            f"[v{index}]"
-            for index in range(len(images))
-        )
-
-        filters.append(
-            f"{image_inputs}"
-            f"concat=n={len(images)}:v=1:a=0"
-            "[base]"
-        )
-
-        video_label = "[base]"
-
-        # Optional subtitles
-        if subtitle_path:
-            safe_path = _escape_subtitle_path(subtitle_path)
-
-            filters.append(
-                f"[base]"
-                f"subtitles='{safe_path}',"
-                "format=yuv420p[vout]"
-            )
-
-            video_label = "[vout]"
-
-        # Make voice last for the full video duration
         if music_index is not None:
             filters.append(
-                f"[{voice_index}:a]"
+                "[1:a]"
                 "volume=1.0,"
                 f"apad,atrim=duration={duration}"
-                "[voice];"
+                "[voice]"
+            )
+
+            filters.append(
                 f"[{music_index}:a]"
                 "volume=0.12,"
                 f"atrim=duration={duration}"
-                "[music];"
+                "[music]"
+            )
+
+            filters.append(
                 "[voice][music]"
                 "amix=inputs=2:duration=longest:"
                 "dropout_transition=2,"
                 f"atrim=duration={duration}"
                 "[audio]"
             )
+
+            command.extend([
+                "-filter_complex",
+                ";".join(filters),
+                "-map", "0:v:0",
+                "-map", "[audio]"
+            ])
+
         else:
-            filters.append(
-                f"[{voice_index}:a]"
+            command.extend([
+                "-map", "0:v:0",
+                "-map", "1:a:0",
+                "-af",
                 f"apad,atrim=duration={duration}"
-                "[audio]"
+            ])
+
+        # Burn subtitles only when supplied
+        if subtitle_path:
+            safe_subtitle = _escape_subtitle_path(
+                subtitle_path
             )
 
+            command.extend([
+                "-vf",
+                f"subtitles='{safe_subtitle}'",
+                "-c:v", "libx264",
+                "-preset", "ultrafast",
+                "-crf", "30",
+                "-threads", "1"
+            ])
+
+        else:
+            # Segments already contain encoded video
+            command.extend([
+                "-c:v", "copy"
+            ])
+
         command.extend([
-            "-filter_complex",
-            ";".join(filters),
-
-            "-map", video_label,
-            "-map", "[audio]",
-
             "-t", str(duration),
-            "-r", str(FPS),
-
-            "-c:v", "libx264",
-            "-preset", "ultrafast",
-            "-crf", "28",
-            "-threads", "1",
-
-            "-pix_fmt", "yuv420p",
 
             "-c:a", "aac",
-            "-b:a", "96k",
+            "-b:a", "80k",
 
-            "-max_muxing_queue_size", "512",
             "-movflags", "+faststart",
-
             output_path
         ])
 
-        logger.info(
-            "Starting lightweight AI Short rendering: %s seconds",
-            duration
-        )
-
-        result = subprocess.run(
+        _run_ffmpeg(
             command,
-            capture_output=True,
-            text=True,
-            timeout=600
+            "Final video and audio processing"
         )
-
-        if result.returncode != 0:
-            logger.error(
-                "FFmpeg rendering failed: %s",
-                (result.stderr or "")[-5000:]
-            )
-            return None
 
         if not _valid_file(output_path):
-            raise RuntimeError("Generated MP4 is missing or empty")
-
-        file_size = os.path.getsize(output_path)
+            raise RuntimeError(
+                "Generated MP4 is missing or empty"
+            )
 
         logger.info(
             "AI Short generated successfully: %s (%s bytes)",
             output_path,
-            file_size
+            os.path.getsize(output_path)
         )
 
         return output_path
 
     except subprocess.TimeoutExpired:
-        logger.exception("AI Short rendering exceeded 600 seconds")
+        logger.exception(
+            "AI Short rendering exceeded time limit"
+        )
         return None
 
     except Exception:
@@ -262,13 +354,19 @@ def generate_ai_short(
         return None
 
     finally:
-        # Remove temporary generated voice
-        for path in audio_files:
-            try:
-                if os.path.isfile(path):
-                    os.remove(path)
-            except OSError:
-                logger.warning("Could not remove temporary voice file")
+        # Remove generated voice
+        try:
+            if _valid_file(voice_path):
+                os.remove(voice_path)
+        except OSError:
+            logger.warning("Could not remove temporary voice")
 
-
-                
+        # Remove intermediate video segments
+        try:
+            if temp_folder and os.path.isdir(temp_folder):
+                shutil.rmtree(
+                    temp_folder,
+                    ignore_errors=True
+                )
+        except OSError:
+            logger.warning("Could not clean temporary folder")
