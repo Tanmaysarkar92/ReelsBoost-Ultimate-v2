@@ -95,6 +95,7 @@
         #message, #youtubeMessage, #aiShortMessage {
             margin: 15px 0;
             overflow-wrap: anywhere;
+            line-height: 1.6;
         }
 
         .success-message { color: #55dba0 !important; }
@@ -175,6 +176,17 @@
             line-height: 1.6;
         }
 
+        .download-link {
+            display: inline-block;
+            margin-top: 14px;
+            padding: 12px 16px;
+            background: #145b43;
+            border: 1px solid #55dba0;
+            border-radius: 8px;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
         @media (max-width: 600px) {
             body { padding: 15px; }
             .card { padding: 18px; }
@@ -193,7 +205,7 @@
         <button class="logout" onclick="logout()">Logout</button>
     </header>
 
-    <div id="message"></div>
+    <div id="message" aria-live="polite"></div>
 
     <div class="grid">
         <div class="card">
@@ -283,34 +295,21 @@
 
             <form id="youtubeUploadForm">
                 <label for="youtubeVideo">Select MP4 Video</label>
-                <input
-                    type="file"
-                    id="youtubeVideo"
-                    accept="video/mp4,.mp4"
-                    required
-                >
+                <input type="file" id="youtubeVideo"
+                       accept="video/mp4,.mp4" required>
 
                 <label for="youtubeTitle">Video Title</label>
-                <input
-                    type="text"
-                    id="youtubeTitle"
-                    maxlength="100"
-                    placeholder="Enter video title"
-                    required
-                >
+                <input type="text" id="youtubeTitle"
+                       maxlength="100"
+                       placeholder="Enter video title" required>
 
                 <label for="youtubeDescription">Description</label>
-                <textarea
-                    id="youtubeDescription"
-                    placeholder="Write your YouTube video description"
-                ></textarea>
+                <textarea id="youtubeDescription"
+                          placeholder="Write your YouTube video description"></textarea>
 
                 <label for="youtubeTags">Tags</label>
-                <input
-                    type="text"
-                    id="youtubeTags"
-                    placeholder="AI, ReelsBoost, Technology"
-                >
+                <input type="text" id="youtubeTags"
+                       placeholder="AI, ReelsBoost, Technology">
 
                 <p class="help-text">Separate tags using commas.</p>
 
@@ -331,18 +330,16 @@
                     Scheduled videos are uploaded as Private.
                 </p>
 
-                <button
-                    type="submit"
-                    class="upload-button"
-                    id="youtubeUploadButton"
-                >
+                <button type="submit"
+                        class="upload-button"
+                        id="youtubeUploadButton">
                     Upload to YouTube
                 </button>
             </form>
         </fieldset>
     </div>
 
-    <!-- Owner AI Shorts Test Generator -->
+    <!-- Owner-only AI Shorts -->
     <div class="card ai-short-card">
         <h2>🎬 My AI Shorts Generator</h2>
 
@@ -360,27 +357,23 @@
 
         <form id="aiShortForm">
             <label for="aiShortScript">Video Script</label>
-            <textarea
-                id="aiShortScript"
-                name="script"
-                maxlength="10000"
-                placeholder="[BN] আজ আমরা নতুন AI প্রযুক্তি সম্পর্কে জানব।&#10;[EN] Let's explore this amazing technology."
-                required
-            ></textarea>
+            <textarea id="aiShortScript"
+                      name="script"
+                      maxlength="10000"
+                      placeholder="[BN] আজ আমরা নতুন AI প্রযুক্তি সম্পর্কে জানব।
+[EN] Let's explore this amazing technology."
+                      required></textarea>
 
             <p class="help-text">
                 বাংলা অংশের আগে [BN] এবং English অংশের আগে [EN] লিখবে।
             </p>
 
             <label for="aiShortImages">Upload Images (1–8)</label>
-            <input
-                type="file"
-                id="aiShortImages"
-                name="images"
-                accept=".jpg,.jpeg,.png,.webp"
-                multiple
-                required
-            >
+            <input type="file"
+                   id="aiShortImages"
+                   name="images"
+                   accept=".jpg,.jpeg,.png,.webp"
+                   multiple required>
 
             <label for="aiShortDuration">Video Duration</label>
             <select id="aiShortDuration" name="duration">
@@ -390,31 +383,25 @@
             </select>
 
             <label for="aiShortMusic">Background Music (Optional)</label>
-            <input
-                type="file"
-                id="aiShortMusic"
-                name="music"
-                accept=".mp3,.wav,.m4a,.aac"
-            >
+            <input type="file"
+                   id="aiShortMusic"
+                   name="music"
+                   accept=".mp3,.wav,.m4a,.aac">
 
             <label for="aiShortSubtitles">Subtitle SRT (Optional)</label>
-            <input
-                type="file"
-                id="aiShortSubtitles"
-                name="subtitles"
-                accept=".srt"
-            >
+            <input type="file"
+                   id="aiShortSubtitles"
+                   name="subtitles"
+                   accept=".srt">
 
             <p class="help-text">
                 Total upload size must be under 60 MB.
                 Use music that you own or are licensed to use.
             </p>
 
-            <button
-                type="submit"
-                id="aiShortButton"
-                class="upload-button"
-            >
+            <button type="submit"
+                    id="aiShortButton"
+                    class="upload-button">
                 Generate My AI Short
             </button>
         </form>
@@ -444,16 +431,25 @@ function showMessage(elementId, message, success) {
         : "error-message";
 }
 
+async function readJson(response) {
+    try {
+        return await response.json();
+    } catch (_) {
+        throw new Error("Server returned an invalid response.");
+    }
+}
+
 async function loadDashboard() {
     const message = document.getElementById("message");
 
     try {
         const response = await fetch("/api/dashboard/", {
             method: "GET",
-            credentials: "same-origin"
+            credentials: "same-origin",
+            cache: "no-store"
         });
 
-        const data = await response.json();
+        const data = await readJson(response);
 
         if (response.status === 401) {
             window.location.href = "/login";
@@ -480,7 +476,8 @@ async function loadDashboard() {
         document.getElementById("status").textContent =
             "Status: " + data.subscription.status;
 
-        youtubePlanAllowed = ["pro", "business"].includes(currentPlan);
+        youtubePlanAllowed =
+            ["pro", "business"].includes(currentPlan);
 
         document.getElementById("youtubeLock").hidden =
             youtubePlanAllowed;
@@ -509,7 +506,7 @@ async function loadDashboard() {
             percentage + "%";
 
         document.getElementById("period").textContent =
-            "Usage period: " + data.usage.period;
+            "Usage period: " + (data.usage.period || "");
 
         document.getElementById("studio").textContent =
             data.features.ai_content_studio ? "Available" : "Unavailable";
@@ -525,6 +522,7 @@ async function loadDashboard() {
 
     } catch (error) {
         message.textContent = error.message;
+        message.className = "error-message";
         document.getElementById("youtubeLock").hidden = false;
         document.getElementById("youtubeUploadFields").disabled = true;
     }
@@ -537,10 +535,13 @@ async function loadYoutubeAccounts() {
     try {
         const response = await fetch(
             "/api/social/youtube/status",
-            { credentials: "same-origin" }
+            {
+                credentials: "same-origin",
+                cache: "no-store"
+            }
         );
 
-        const data = await response.json();
+        const data = await readJson(response);
 
         if (response.status === 401) {
             window.location.href = "/login";
@@ -593,6 +594,7 @@ async function loadYoutubeAccounts() {
     }
 }
 
+// YouTube upload
 document.getElementById("youtubeUploadForm")
 .addEventListener("submit", async function(event) {
     event.preventDefault();
@@ -611,7 +613,8 @@ document.getElementById("youtubeUploadForm")
     const accountId = document.getElementById("youtubeAccount").value;
     const title = document.getElementById("youtubeTitle").value.trim();
 
-    if (!accountId || !video || !video.name.toLowerCase().endsWith(".mp4") || !title) {
+    if (!accountId || !video ||
+        !video.name.toLowerCase().endsWith(".mp4") || !title) {
         showMessage(
             "youtubeMessage",
             "Please select a channel, MP4 video and title.",
@@ -680,7 +683,7 @@ document.getElementById("youtubeUploadForm")
             body: formData
         });
 
-        const result = await response.json();
+        const result = await readJson(response);
 
         if (!response.ok || !result.success) {
             throw new Error(
@@ -706,6 +709,7 @@ document.getElementById("youtubeUploadForm")
             document.getElementById("youtubeMessage").appendChild(
                 document.createElement("br")
             );
+
             document.getElementById("youtubeMessage").appendChild(link);
         }
 
@@ -719,6 +723,7 @@ document.getElementById("youtubeUploadForm")
     }
 });
 
+// AI Shorts background job
 document.getElementById("aiShortForm")
 .addEventListener("submit", async function(event) {
     event.preventDefault();
@@ -763,7 +768,9 @@ document.getElementById("aiShortForm")
     let totalSize = 0;
 
     for (const file of formData.values()) {
-        if (file instanceof File) totalSize += file.size;
+        if (file instanceof File) {
+            totalSize += file.size;
+        }
     }
 
     if (totalSize > 60 * 1024 * 1024) {
@@ -776,61 +783,125 @@ document.getElementById("aiShortForm")
     }
 
     button.disabled = true;
-    button.textContent = "Generating Video... Please Wait";
+    button.textContent = "Uploading Your Images...";
 
     showMessage(
         "aiShortMessage",
-        "Your AI Short is being created. Please keep this page open.",
+        "Uploading files. Please wait...",
         true
     );
 
     try {
+        // Start the background job
         const response = await fetch("/api/ai-shorts/generate", {
             method: "POST",
             credentials: "same-origin",
             body: formData
         });
 
-        if (!response.ok) {
-            let errorMessage = "AI Short generation failed.";
+        const result = await readJson(response);
 
-            try {
-                const result = await response.json();
-                errorMessage = result.error || result.message || errorMessage;
-            } catch (_) {}
-
-            throw new Error(errorMessage);
+        if (!response.ok || !result.success || !result.job_id) {
+            throw new Error(
+                result.error || result.message ||
+                "Could not start video generation."
+            );
         }
 
-        const contentType = response.headers.get("content-type") || "";
+        const jobId = result.job_id;
 
-        if (!contentType.includes("video/mp4")) {
-            throw new Error("Server did not return an MP4 video.");
-        }
-
-        const videoBlob = await response.blob();
-        const downloadUrl = URL.createObjectURL(videoBlob);
-
-        const link = document.createElement("a");
-        link.href = downloadUrl;
-        link.download = "reelsboost_ai_short.mp4";
-
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        URL.revokeObjectURL(downloadUrl);
+        button.textContent = "Generating Video...";
 
         showMessage(
             "aiShortMessage",
-            "Your AI Short has been generated. Check your downloads.",
+            "Upload complete! AI voice and video generation started. Please keep this page open.",
             true
         );
+
+        // Check job status every 5 seconds
+        let completedJob = null;
+        const maxAttempts = 360;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 5000));
+
+            const statusResponse = await fetch(
+                "/api/ai-shorts/status/" + encodeURIComponent(jobId),
+                {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store"
+                }
+            );
+
+            const statusData = await readJson(statusResponse);
+
+            if (!statusResponse.ok || !statusData.success) {
+                throw new Error(
+                    statusData.error || "Could not check video status."
+                );
+            }
+
+            if (statusData.status === "failed") {
+                throw new Error(
+                    statusData.message || "Video generation failed."
+                );
+            }
+
+            if (statusData.status === "completed") {
+                completedJob = statusData;
+                break;
+            }
+
+            showMessage(
+                "aiShortMessage",
+                (statusData.message || "Video is being generated...") +
+                " Please wait. Check " + attempt + "/" + maxAttempts,
+                true
+            );
+        }
+
+        if (!completedJob) {
+            throw new Error(
+                "Generation is taking longer than expected. Check Render logs before retrying."
+            );
+        }
+
+        if (!completedJob.download_url) {
+            throw new Error(
+                "Video is ready, but the download link is missing."
+            );
+        }
+
+        // Show a manual download link.
+        // User taps it to download on Android.
+        const messageElement =
+            document.getElementById("aiShortMessage");
+
+        messageElement.textContent =
+            "Your AI Short is ready! Tap below to download the MP4 video.";
+
+        messageElement.className = "success-message";
+
+        const downloadLink = document.createElement("a");
+
+        downloadLink.href = completedJob.download_url;
+        downloadLink.download = "reelsboost_ai_short.mp4";
+        downloadLink.textContent = "⬇ Download Your AI Short";
+        downloadLink.className = "download-link";
+
+        messageElement.appendChild(document.createElement("br"));
+        messageElement.appendChild(downloadLink);
 
         document.getElementById("aiShortForm").reset();
 
     } catch (error) {
-        showMessage("aiShortMessage", error.message, false);
+        showMessage(
+            "aiShortMessage",
+            error.message || "Video generation failed.",
+            false
+        );
+
     } finally {
         button.disabled = false;
         button.textContent = "Generate My AI Short";
