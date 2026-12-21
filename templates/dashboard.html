@@ -311,7 +311,9 @@
                 <input type="text" id="youtubeTags"
                        placeholder="AI, ReelsBoost, Technology">
 
-                <p class="help-text">Separate tags using commas.</p>
+                <p class="help-text">
+                    Separate tags using commas.
+                </p>
 
                 <label for="youtubePrivacy">Publishing Privacy</label>
                 <select id="youtubePrivacy">
@@ -723,7 +725,7 @@ document.getElementById("youtubeUploadForm")
     }
 });
 
-// AI Shorts background job
+// AI Shorts background job with status retry
 document.getElementById("aiShortForm")
 .addEventListener("submit", async function(event) {
     event.preventDefault();
@@ -792,7 +794,6 @@ document.getElementById("aiShortForm")
     );
 
     try {
-        // Start the background job
         const response = await fetch("/api/ai-shorts/generate", {
             method: "POST",
             credentials: "same-origin",
@@ -814,32 +815,73 @@ document.getElementById("aiShortForm")
 
         showMessage(
             "aiShortMessage",
-            "Upload complete! AI voice and video generation started. Please keep this page open.",
+            "Upload complete! Your AI Short is being generated. Please keep this page open.",
             true
         );
 
-        // Check job status every 5 seconds
         let completedJob = null;
+        let lastNetworkError = "";
         const maxAttempts = 360;
 
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 5000));
 
-            const statusResponse = await fetch(
-                "/api/ai-shorts/status/" + encodeURIComponent(jobId),
-                {
-                    method: "GET",
-                    credentials: "same-origin",
-                    cache: "no-store"
+            let statusData = null;
+            let statusSucceeded = false;
+
+            for (let retry = 1; retry <= 3; retry++) {
+                try {
+                    const statusResponse = await fetch(
+                        "/api/ai-shorts/status/" +
+                        encodeURIComponent(jobId),
+                        {
+                            method: "GET",
+                            credentials: "same-origin",
+                            cache: "no-store"
+                        }
+                    );
+
+                    statusData = await readJson(statusResponse);
+
+                    if (!statusResponse.ok || !statusData.success) {
+                        throw new Error(
+                            statusData.error ||
+                            "Could not check video status."
+                        );
+                    }
+
+                    statusSucceeded = true;
+                    lastNetworkError = "";
+                    break;
+
+                } catch (statusError) {
+                    lastNetworkError =
+                        statusError.message || "Status check failed.";
+
+                    if (
+                        lastNetworkError.includes("Job not found") ||
+                        lastNetworkError.includes("Please login") ||
+                        lastNetworkError.includes("Access denied")
+                    ) {
+                        throw statusError;
+                    }
+
+                    if (retry < 3) {
+                        await new Promise(resolve =>
+                            setTimeout(resolve, 2000)
+                        );
+                    }
                 }
-            );
+            }
 
-            const statusData = await readJson(statusResponse);
-
-            if (!statusResponse.ok || !statusData.success) {
-                throw new Error(
-                    statusData.error || "Could not check video status."
+            if (!statusSucceeded) {
+                showMessage(
+                    "aiShortMessage",
+                    "Temporary connection problem. Retrying status check... " +
+                    attempt + "/" + maxAttempts,
+                    true
                 );
+                continue;
             }
 
             if (statusData.status === "failed") {
@@ -863,7 +905,10 @@ document.getElementById("aiShortForm")
 
         if (!completedJob) {
             throw new Error(
-                "Generation is taking longer than expected. Check Render logs before retrying."
+                lastNetworkError
+                    ? "Could not confirm completion. Last error: " +
+                      lastNetworkError
+                    : "Generation is taking longer than expected. Check Render logs before retrying."
             );
         }
 
@@ -873,8 +918,6 @@ document.getElementById("aiShortForm")
             );
         }
 
-        // Show a manual download link.
-        // User taps it to download on Android.
         const messageElement =
             document.getElementById("aiShortMessage");
 
@@ -933,3 +976,4 @@ loadYoutubeAccounts();
 
 </body>
 </html>
+
