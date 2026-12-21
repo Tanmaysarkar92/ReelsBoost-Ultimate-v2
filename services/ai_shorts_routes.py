@@ -7,13 +7,7 @@ import hmac
 import uuid
 import threading
 
-from flask import (
-    Blueprint,
-    request,
-    session,
-    jsonify,
-    send_file
-)
+from flask import Blueprint, request, session, jsonify, send_file
 from PIL import Image
 
 from ai_shorts_generator import generate_ai_short
@@ -39,8 +33,8 @@ ALLOWED_AUDIO_EXTENSIONS = {
     ".mp3", ".wav", ".m4a", ".aac"
 }
 
-# In-memory job storage.
-# Keep Gunicorn workers at 1 for this initial implementation.
+# Initial Render Free implementation:
+# Keep Gunicorn workers at 1.
 JOBS = {}
 JOBS_LOCK = threading.Lock()
 
@@ -99,22 +93,40 @@ def run_generation(
         if not output_path or not os.path.isfile(output_path):
             raise RuntimeError("Video generation failed")
 
-        if os.path.getsize(output_path) <= 0:
+        file_size = os.path.getsize(output_path)
+
+        if file_size <= 0:
             raise RuntimeError("Generated video is empty")
 
+        # Save completed job details before cleaning input files.
         update_job(
             job_id,
             status="completed",
             message="Your video is ready.",
             output_path=output_path,
-            file_size=os.path.getsize(output_path)
+            file_size=file_size
         )
 
         logger.info(
-            "AI Short job %s completed. Output: %s",
+            "AI Short job %s completed. Output: %s (%s bytes)",
             job_id,
-            output_path
+            output_path,
+            file_size
         )
+
+        # The generated MP4 is separate from the input folder.
+        # Keep the MP4; remove uploaded source files.
+        try:
+            if os.path.abspath(output_path).startswith(
+                os.path.abspath(temp_folder) + os.sep
+            ):
+                logger.warning(
+                    "Output is inside temp folder; skipping input cleanup."
+                )
+            else:
+                cleanup_folder(temp_folder)
+        except Exception:
+            logger.exception("Could not clean AI Short input folder")
 
     except Exception:
         logger.exception("AI Short job %s failed", job_id)
@@ -123,7 +135,7 @@ def run_generation(
             try:
                 os.remove(output_path)
             except OSError:
-                pass
+                logger.exception("Could not remove failed output")
 
         cleanup_folder(temp_folder)
 
@@ -131,7 +143,8 @@ def run_generation(
             job_id,
             status="failed",
             message="Video generation failed. Please check Render logs.",
-            output_path=None
+            output_path=None,
+            file_size=0
         )
 
 
@@ -203,10 +216,13 @@ def generate_short():
                     "Only JPG, PNG and WEBP images are allowed"
                 )
 
+            extension = os.path.splitext(
+                image_file.filename.lower()
+            )[1]
+
             image_path = os.path.join(
                 temp_folder,
-                f"image_{index}" +
-                os.path.splitext(image_file.filename.lower())[1]
+                f"image_{index}{extension}"
             )
 
             image_file.save(image_path)
@@ -237,10 +253,13 @@ def generate_short():
                     "Music must be MP3, WAV, M4A or AAC"
                 )
 
+            music_extension = os.path.splitext(
+                music_file.filename.lower()
+            )[1]
+
             music_path = os.path.join(
                 temp_folder,
-                "background_music" +
-                os.path.splitext(music_file.filename.lower())[1]
+                "background_music" + music_extension
             )
 
             music_file.save(music_path)
@@ -262,7 +281,25 @@ def generate_short():
 
         owner_id = str(session.get("user_id"))
 
+        # Allow only one active render at a time on the Free instance.
         with JOBS_LOCK:
+            active_job = any(
+                job.get("status") in ("queued", "processing")
+                for job in JOBS.values()
+            )
+
+            if active_job:
+                cleanup_folder(temp_folder)
+                temp_folder = None
+
+                return jsonify({
+                    "success": False,
+                    "error": (
+                        "Another AI Short is still processing. "
+                        "Please wait until it finishes."
+                    )
+                }), 429
+
             JOBS[job_id] = {
                 "owner_id": owner_id,
                 "status": "queued",
@@ -285,7 +322,12 @@ def generate_short():
             daemon=True
         )
 
-        worker.start()
+        try:
+            worker.start()
+        except Exception:
+            with JOBS_LOCK:
+                JOBS.pop(job_id, None)
+            raise
 
         logger.info(
             "AI Short job %s started by owner user %s",
@@ -339,17 +381,20 @@ def get_job_status(job_id):
     with JOBS_LOCK:
         job = JOBS.get(job_id)
 
-        if not job or job.get("owner_id") != str(session.get("user_id")):
+        if (
+            not job
+            or job.get("owner_id") != str(session.get("user_id"))
+        ):
             return jsonify({
                 "success": False,
-                "error": "Job not found"
+                "error": "Job not found. It may have been lost after a server restart."
             }), 404
 
         result = {
             "success": True,
             "job_id": job_id,
-            "status": job["status"],
-            "message": job["message"],
+            "status": job.get("status", "unknown"),
+            "message": job.get("message", ""),
             "file_size": job.get("file_size", 0)
         }
 
@@ -358,7 +403,7 @@ def get_job_status(job_id):
             f"/api/ai-shorts/download/{job_id}"
         )
 
-    return jsonify(result)
+    return jsonify(result), 200
 
 
 @ai_shorts_routes.route("/download/<job_id>", methods=["GET"])
@@ -379,13 +424,16 @@ def download_short(job_id):
     with JOBS_LOCK:
         job = JOBS.get(job_id)
 
-        if not job or job.get("owner_id") != str(session.get("user_id")):
+        if (
+            not job
+            or job.get("owner_id") != str(session.get("user_id"))
+        ):
             return jsonify({
                 "success": False,
                 "error": "Job not found"
             }), 404
 
-        if job["status"] != "completed":
+        if job.get("status") != "completed":
             return jsonify({
                 "success": False,
                 "error": "Video is not ready yet"
@@ -413,9 +461,9 @@ def download_short(job_id):
                     os.remove(output_path)
             except OSError:
                 logger.exception("Could not remove downloaded video")
-
-            with JOBS_LOCK:
-                JOBS.pop(job_id, None)
+            finally:
+                with JOBS_LOCK:
+                    JOBS.pop(job_id, None)
 
         response.call_on_close(cleanup_download)
 
@@ -423,8 +471,10 @@ def download_short(job_id):
 
     except Exception:
         logger.exception("AI Short download failed")
+
         return jsonify({
             "success": False,
             "error": "Could not download generated video."
         }), 500
+        
 
