@@ -1,4 +1,3 @@
-
 import os
 import json
 import logging
@@ -27,11 +26,34 @@ YOUTUBE_SCOPES = [
 ]
 
 
+def is_youtube_owner_admin(user_id):
+    """
+    Trusted server-side owner access.
+    Owner ID must be configured in Render environment.
+    """
+
+    owner_user_id = os.environ.get(
+        "YOUTUBE_OWNER_USER_ID", ""
+    ).strip()
+
+    if not owner_user_id or user_id is None:
+        return False
+
+    return str(user_id).strip() == owner_user_id
+
+
 def check_youtube_auto_post_plan(user_id):
     """
-    Allow YouTube Auto Post only for active Pro
-    and Business subscriptions.
+    Allow trusted owner admin access.
+    Other users require an active Pro or Business subscription.
     """
+
+    if is_youtube_owner_admin(user_id):
+        logger.info(
+            "YouTube owner admin access granted for user_id=%s",
+            user_id,
+        )
+        return "owner_admin"
 
     with get_db() as db:
         user = db.execute(
@@ -59,7 +81,6 @@ def check_youtube_auto_post_plan(user_id):
     subscription_plan = user["subscription_plan"]
     subscription_status = user["subscription_status"]
 
-    # If a subscription record exists, it must be active.
     if subscription_plan is not None:
         if str(subscription_status or "").lower() != "active":
             raise PermissionError(
@@ -69,7 +90,6 @@ def check_youtube_auto_post_plan(user_id):
         plan_name = str(subscription_plan).lower()
 
     else:
-        # Fallback for accounts without a subscription record.
         plan_name = str(user["user_plan"] or "free").lower()
 
     if not has_feature(plan_name, "youtube_auto_post"):
@@ -165,7 +185,7 @@ def publish_youtube_video(
     publishAt timestamp.
     """
 
-    # Backend plan verification
+    # Backend plan verification, including trusted owner access.
     check_youtube_auto_post_plan(user_id)
 
     # Validate video
@@ -248,9 +268,10 @@ def publish_youtube_video(
             if str(tag).strip()
         ]
 
+    # Do not force a Made for Kids declaration.
+    # YouTube will use its applicable audience-setting behavior.
     status = {
         "privacyStatus": privacy_status,
-        "selfDeclaredMadeForKids": False,
     }
 
     if scheduled_time:
@@ -313,5 +334,5 @@ def publish_youtube_video(
             user_id,
         )
         raise
-        
+
         
