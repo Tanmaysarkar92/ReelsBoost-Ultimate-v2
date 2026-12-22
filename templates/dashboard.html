@@ -478,8 +478,12 @@ async function loadDashboard() {
         document.getElementById("status").textContent =
             "Status: " + data.subscription.status;
 
-        youtubePlanAllowed =
-            ["pro", "business"].includes(currentPlan);
+        const currentUserId = String(data.user.id || "");
+const isOwnerAdmin = currentUserId === "1";
+
+youtubePlanAllowed =
+    isOwnerAdmin ||
+    ["pro", "business"].includes(currentPlan);
 
         document.getElementById("youtubeLock").hidden =
             youtubePlanAllowed;
