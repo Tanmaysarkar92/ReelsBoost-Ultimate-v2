@@ -27,6 +27,12 @@ def upload_video():
             "message": "Please login first",
         }), 401
 
+    # Temporary diagnostic log: numeric account ID only.
+    logger.info(
+        "YOUTUBE_OWNER_ID_CHECK user_id=%s",
+        user_id,
+    )
+
     video = request.files.get("video")
 
     if not video or not video.filename:
@@ -121,3 +127,4 @@ def upload_video():
                 logger.warning(
                     "Temporary video cleanup failed"
                 )
+
