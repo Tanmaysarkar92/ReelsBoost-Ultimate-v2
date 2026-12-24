@@ -211,8 +211,8 @@ def _claim_one_due_job():
               AND next_attempt_at <= CURRENT_TIMESTAMP
               AND publish_at > CURRENT_TIMESTAMP
             ORDER BY publish_at ASC, created_at ASC
-            FOR UPDATE SKIP LOCKED
             LIMIT 1
+            FOR UPDATE SKIP LOCKED
             """
         ).fetchone()
 
@@ -312,7 +312,7 @@ def process_due_jobs(limit=1):
             result = publish_youtube_video(
                 user_id=str(job["user_id"]),
                 account_id=str(job["account_id"]),
-                file_path=video_path,
+                video_path=video_path,
                 title=job["title"],
                 description=job["description"] or "",
                 tags=job["tags"] if isinstance(job["tags"], list)
