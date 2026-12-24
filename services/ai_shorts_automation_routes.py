@@ -1,11 +1,15 @@
 
+import hmac
 import logging
+import os
 
 from flask import Blueprint, request, jsonify, session
 
 from services.ai_shorts_automation import (
     enqueue_video,
     init_youtube_automation_tables,
+    recover_stale_jobs,
+    process_due_jobs,
 )
 from services.database import get_db
 
@@ -85,6 +89,18 @@ def schedule_youtube_video():
 
         return jsonify(result), 200
 
+    except PermissionError as exc:
+        return jsonify({
+            "success": False,
+            "error": str(exc),
+        }), 403
+
+    except ValueError as exc:
+        return jsonify({
+            "success": False,
+            "error": str(exc),
+        }), 400
+
     except Exception:
         logger.exception("YouTube automation scheduling failed")
 
@@ -144,5 +160,57 @@ def get_automation_jobs():
         return jsonify({
             "success": False,
             "error": "Unable to retrieve automation jobs",
+        }), 500
+
+
+@ai_shorts_automation_routes.route(
+    "/api/internal/youtube-worker/run",
+    methods=["POST"],
+)
+def run_youtube_worker():
+
+    expected_secret = os.environ.get(
+        "REELSBOOST_WORKER_SECRET",
+        "",
+    )
+
+    supplied_secret = request.headers.get(
+        "X-ReelsBoost-Worker-Secret",
+        "",
+    )
+
+    if (
+        not expected_secret
+        or not supplied_secret
+        or not hmac.compare_digest(
+            expected_secret,
+            supplied_secret,
+        )
+    ):
+        return jsonify({
+            "success": False,
+            "error": "Unauthorized",
+        }), 401
+
+    try:
+        _ensure_tables()
+
+        recovered = recover_stale_jobs()
+
+        results = process_due_jobs(limit=2)
+
+        return jsonify({
+            "success": True,
+            "recovered_jobs": recovered,
+            "processed_count": len(results),
+            "results": results,
+        }), 200
+
+    except Exception:
+        logger.exception("YouTube worker execution failed")
+
+        return jsonify({
+            "success": False,
+            "error": "Worker execution failed",
         }), 500
 
