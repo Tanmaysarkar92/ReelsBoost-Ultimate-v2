@@ -1,9 +1,7 @@
 
-import json
-from datetime import datetime
+import logging
 
-from flask import Blueprint, request, jsonify
-from flask_login import login_required, current_user
+from flask import Blueprint, request, jsonify, session
 
 from services.ai_shorts_automation import (
     enqueue_video,
@@ -12,27 +10,46 @@ from services.ai_shorts_automation import (
 from services.database import get_db
 
 
+logger = logging.getLogger("ReelsBoost")
+
 ai_shorts_automation_routes = Blueprint(
     "ai_shorts_automation_routes",
     __name__,
-    url_prefix="/api/ai-shorts/automation",
 )
 
 
-def _user_id():
-    return int(current_user.get_id())
+def _get_user_id():
+    """Use the existing ReelsBoost Flask session authentication."""
+    user_id = session.get("user_id")
+
+    if not user_id:
+        return None
+
+    try:
+        return int(user_id)
+    except (TypeError, ValueError):
+        return None
 
 
 def _ensure_tables():
     init_youtube_automation_tables()
 
 
-@ai_shorts_automation_routes.route("/schedule", methods=["POST"])
-@login_required
-def schedule_video():
-    try:
-        _ensure_tables()
+@ai_shorts_automation_routes.route(
+    "/api/ai-shorts/automation/schedule",
+    methods=["POST"],
+)
+def schedule_youtube_video():
 
+    user_id = _get_user_id()
+
+    if not user_id:
+        return jsonify({
+            "success": False,
+            "error": "Authentication required",
+        }), 401
+
+    try:
         data = request.get_json(silent=True) or {}
 
         account_id = data.get("account_id")
@@ -45,90 +62,87 @@ def schedule_video():
         if not all([account_id, video_uri, title, publish_at]):
             return jsonify({
                 "success": False,
-                "error": "account_id, video_uri, title and publish_at are required"
+                "error": "Missing required scheduling fields",
             }), 400
 
         if not isinstance(tags, list):
             return jsonify({
                 "success": False,
-                "error": "tags must be a list"
+                "error": "Tags must be a list",
             }), 400
 
-        try:
-            scheduled_time = datetime.fromisoformat(
-                publish_at.replace("Z", "+00:00")
-            )
-        except (ValueError, TypeError):
-            return jsonify({
-                "success": False,
-                "error": "publish_at must be a valid ISO 8601 datetime"
-            }), 400
+        _ensure_tables()
 
         result = enqueue_video(
-            user_id=_user_id(),
-            account_id=str(account_id),
-            video_uri=str(video_uri),
-            title=str(title),
-            description=str(description),
+            user_id=user_id,
+            account_id=account_id,
+            video_uri=video_uri,
+            title=title,
+            description=description,
             tags=tags,
-            publish_at=scheduled_time,
+            publish_at=publish_at,
         )
 
-        return jsonify({
-            "success": True,
-            "message": "Video scheduling request submitted",
-            "result": result,
-        }), 200
+        return jsonify(result), 200
 
-    except Exception as exc:
+    except Exception:
+        logger.exception("YouTube automation scheduling failed")
+
         return jsonify({
             "success": False,
-            "error": str(exc),
+            "error": "Unable to schedule video",
         }), 500
 
 
-@ai_shorts_automation_routes.route("/jobs", methods=["GET"])
-@login_required
-def list_jobs():
+@ai_shorts_automation_routes.route(
+    "/api/ai-shorts/automation/jobs",
+    methods=["GET"],
+)
+def get_automation_jobs():
+
+    user_id = _get_user_id()
+
+    if not user_id:
+        return jsonify({
+            "success": False,
+            "error": "Authentication required",
+        }), 401
+
     try:
         _ensure_tables()
 
-        with get_db() as conn:
-            cursor = conn.execute(
+        with get_db() as db:
+            rows = db.execute(
                 """
-                SELECT
-                    id,
-                    account_id,
-                    video_uri,
-                    title,
-                    publish_at,
-                    status,
-                    attempts,
-                    youtube_video_id,
-                    last_error,
-                    created_at,
-                    updated_at
+                SELECT *
                 FROM youtube_publish_jobs
                 WHERE user_id = %s
                 ORDER BY created_at DESC
                 LIMIT 50
                 """,
-                (_user_id(),),
-            )
+                (user_id,),
+            ).fetchall()
 
-            columns = [item.name for item in cursor.description]
-            rows = [
-                dict(zip(columns, row))
-                for row in cursor.fetchall()
-            ]
+        jobs = []
+
+        for row in rows:
+            job = dict(row)
+
+            if job.get("id") is not None:
+                job["id"] = str(job["id"])
+
+            jobs.append(job)
 
         return jsonify({
             "success": True,
-            "jobs": rows,
+            "jobs": jobs,
         }), 200
 
-    except Exception as exc:
+    except Exception:
+        logger.exception("Unable to retrieve YouTube automation jobs")
+
         return jsonify({
             "success": False,
-            "error": str(exc),
+            "error": "Unable to retrieve automation jobs",
         }), 500
+
