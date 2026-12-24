@@ -1,3 +1,4 @@
+
 import json
 import logging
 import os
@@ -27,15 +28,23 @@ def _as_utc(value):
     if isinstance(value, str):
         value = value.strip().replace("Z", "+00:00")
         value = datetime.fromisoformat(value)
+
     if not isinstance(value, datetime):
-        raise ValueError("publish_at must be a timezone-aware datetime or ISO string")
+        raise ValueError(
+            "publish_at must be a timezone-aware datetime or ISO string"
+        )
+
     if value.tzinfo is None or value.utcoffset() is None:
-        raise ValueError("publish_at must include a timezone, e.g. +05:30")
+        raise ValueError(
+            "publish_at must include a timezone, e.g. +05:30"
+        )
+
     return value.astimezone(timezone.utc)
 
 
 def init_youtube_automation_tables():
     """Create the persistent queue table; safe to call more than once."""
+
     statement = """
     CREATE TABLE IF NOT EXISTS youtube_publish_jobs (
         id UUID PRIMARY KEY,
@@ -56,10 +65,12 @@ def init_youtube_automation_tables():
         completed_at TIMESTAMPTZ
     )
     """
+
     index_statement = """
     CREATE INDEX IF NOT EXISTS idx_youtube_publish_jobs_due
     ON youtube_publish_jobs (status, next_attempt_at, publish_at)
     """
+
     with get_db() as db:
         db.execute(statement)
         db.execute(index_statement)
@@ -78,9 +89,10 @@ def enqueue_video(
     """
     Add an existing MP4/video URI to the persistent schedule queue.
 
-    video_uri must be a durable object-storage URI (recommended), or a
-    local path only if the file is guaranteed to survive until processing.
+    video_uri must be a durable object-storage URI, or a local path
+    guaranteed to survive until processing.
     """
+
     if not user_id:
         raise ValueError("user_id is required")
 
@@ -91,17 +103,24 @@ def enqueue_video(
 
     if not video_uri:
         raise ValueError("video_uri is required")
+
     if not title or len(title) > 100:
         raise ValueError("title must contain 1-100 characters")
-    if not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags):
+
+    if not isinstance(tags, list) or any(
+        not isinstance(tag, str) for tag in tags
+    ):
         raise ValueError("tags must be a list of strings")
 
     scheduled_time = _as_utc(publish_at)
+
     if scheduled_time <= _utc_now() + timedelta(minutes=2):
-        raise ValueError("publish_at must be at least 2 minutes in the future")
+        raise ValueError(
+            "publish_at must be at least 2 minutes in the future"
+        )
 
     plan_result = check_youtube_auto_post_plan(str(user_id))
-    # Support either a boolean result or a (allowed, reason) tuple.
+
     if isinstance(plan_result, tuple):
         allowed = bool(plan_result[0])
         reason = plan_result[1] if len(plan_result) > 1 else None
@@ -117,12 +136,16 @@ def enqueue_video(
 
     if not account_id:
         accounts = get_social_accounts(user_id)
+
         youtube_accounts = [
             item for item in accounts
-            if item.get("platform") == "youtube" and item.get("connected")
+            if item.get("platform") == "youtube"
+            and item.get("connected")
         ]
+
         if not youtube_accounts:
             raise RuntimeError("No connected YouTube channel found")
+
         account_id = youtube_accounts[0].get("account_id")
 
     if not account_id:
@@ -131,6 +154,7 @@ def enqueue_video(
     job_id = str(uuid.uuid4())
 
     with get_db() as db:
+
         if idempotency_key:
             existing = db.execute(
                 """
@@ -144,19 +168,41 @@ def enqueue_video(
                 ORDER BY created_at DESC
                 LIMIT 1
                 """,
-                (user_id, video_uri, title, scheduled_time),
+                (
+                    user_id,
+                    video_uri,
+                    title,
+                    scheduled_time,
+                ),
             ).fetchone()
+
             if existing:
-                return {"success": True, "job_id": str(existing["id"]), "duplicate": True}
+                return {
+                    "success": True,
+                    "job_id": str(existing["id"]),
+                    "duplicate": True,
+                }
 
         db.execute(
             """
             INSERT INTO youtube_publish_jobs (
-                id, user_id, account_id, video_uri, title, description,
-                tags, publish_at, status, attempts, next_attempt_at
+                id,
+                user_id,
+                account_id,
+                video_uri,
+                title,
+                description,
+                tags,
+                publish_at,
+                status,
+                attempts,
+                next_attempt_at
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s,
-                    'queued', 0, CURRENT_TIMESTAMP)
+            VALUES (
+                %s, %s, %s, %s, %s, %s,
+                %s::jsonb, %s, 'queued', 0,
+                CURRENT_TIMESTAMP
+            )
             """,
             (
                 job_id,
@@ -170,15 +216,20 @@ def enqueue_video(
             ),
         )
 
-    return {"success": True, "job_id": job_id, "duplicate": False}
+    return {
+        "success": True,
+        "job_id": job_id,
+        "duplicate": False,
+    }
 
 
 def recover_stale_jobs():
-    """
-    Put jobs stuck in processing back into the queue.
-    Call at worker startup. The attempt count still limits retries.
-    """
-    cutoff = _utc_now() - timedelta(minutes=STALE_PROCESSING_MINUTES)
+    """Recover jobs stuck in processing."""
+
+    cutoff = _utc_now() - timedelta(
+        minutes=STALE_PROCESSING_MINUTES
+    )
+
     with get_db() as db:
         result = db.execute(
             """
@@ -194,14 +245,16 @@ def recover_stale_jobs():
             """,
             (cutoff, MAX_ATTEMPTS),
         )
+
         return result.rowcount
 
 
 def _claim_one_due_job():
     """
-    Atomically claim one due job. SKIP LOCKED prevents two workers
-    from claiming the same row at the same time.
+    Atomically claim one job.
+    SKIP LOCKED prevents multiple workers claiming the same row.
     """
+
     with get_db() as db:
         row = db.execute(
             """
@@ -229,19 +282,26 @@ def _claim_one_due_job():
             """,
             (row["id"],),
         )
+
         claimed = dict(row)
         claimed["attempts"] = int(row["attempts"]) + 1
+
         return claimed
 
 
 def _mark_failed(job, error):
     attempts = int(job.get("attempts") or 1)
+
     if attempts >= MAX_ATTEMPTS:
         status = "failed"
         next_attempt = _utc_now()
     else:
         status = "queued"
-        delay = RETRY_MINUTES[min(attempts - 1, len(RETRY_MINUTES) - 1)]
+
+        delay = RETRY_MINUTES[
+            min(attempts - 1, len(RETRY_MINUTES) - 1)
+        ]
+
         next_attempt = _utc_now() + timedelta(minutes=delay)
 
     with get_db() as db:
@@ -254,12 +314,22 @@ def _mark_failed(job, error):
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = %s
             """,
-            (status, next_attempt, str(error)[:4000], job["id"]),
+            (
+                status,
+                next_attempt,
+                str(error)[:4000],
+                job["id"],
+            ),
         )
 
 
 def _mark_published(job, result):
-    video_id = result.get("video_id") if isinstance(result, dict) else None
+    video_id = (
+        result.get("video_id")
+        if isinstance(result, dict)
+        else None
+    )
+
     with get_db() as db:
         db.execute(
             """
@@ -277,37 +347,41 @@ def _mark_published(job, result):
 
 def process_due_jobs(limit=1):
     """
-    Process up to `limit` due jobs.
+    Process up to limit due jobs.
 
-    The stored video_uri must be a local readable file path for this
-    first version. For cloud object storage, add a downloader that copies
-    the object to a temporary MP4 path before calling the publisher.
+    The stored video_uri must currently be a local readable file.
+    Cloud object storage support requires a downloader.
     """
+
     try:
         limit = max(1, min(int(limit), 5))
     except (TypeError, ValueError):
         limit = 1
 
     results = []
+
     for _ in range(limit):
         job = _claim_one_due_job()
+
         if not job:
             break
 
         try:
             video_path = str(job["video_uri"])
+
             if not os.path.isfile(video_path):
                 raise FileNotFoundError(
                     "Scheduled video file is unavailable. "
-                    "Use durable object storage; Render Free local files "
-                    "may disappear after restart."
+                    "Use durable object storage; Render Free local "
+                    "files may disappear after restart."
                 )
 
-            # Schedule upload now with YouTube's publishAt timestamp.
-            # The publisher handles private visibility for scheduled videos.
             publish_at = job["publish_at"]
+
             if publish_at.tzinfo is None:
-                publish_at = publish_at.replace(tzinfo=timezone.utc)
+                publish_at = publish_at.replace(
+                    tzinfo=timezone.utc
+                )
 
             result = publish_youtube_video(
                 user_id=str(job["user_id"]),
@@ -315,20 +389,32 @@ def process_due_jobs(limit=1):
                 video_path=video_path,
                 title=job["title"],
                 description=job["description"] or "",
-                tags=job["tags"] if isinstance(job["tags"], list)
-                    else json.loads(job["tags"] or "[]"),
+                tags=(
+                    job["tags"]
+                    if isinstance(job["tags"], list)
+                    else json.loads(job["tags"] or "[]")
+                ),
                 privacy_status="private",
                 publish_at=publish_at,
             )
 
-            if not isinstance(result, dict) or not result.get("success"):
+            if (
+                not isinstance(result, dict)
+                or not result.get("success")
+            ):
                 raise RuntimeError(
-                    (result or {}).get("error", "YouTube upload failed")
+                    (
+                        result or {}
+                    ).get(
+                        "error",
+                        "YouTube upload failed",
+                    )
                     if isinstance(result, dict)
                     else "Unexpected YouTube publisher response"
                 )
 
             _mark_published(job, result)
+
             results.append({
                 "job_id": str(job["id"]),
                 "status": "published",
@@ -340,12 +426,18 @@ def process_due_jobs(limit=1):
                 "Scheduled YouTube job failed: job_id=%s",
                 job.get("id"),
             )
+
             _mark_failed(job, exc)
+
             results.append({
                 "job_id": str(job["id"]),
-                "status": "retrying" if int(job.get("attempts") or 1) < MAX_ATTEMPTS
-                    else "failed",
+                "status": (
+                    "retrying"
+                    if int(job.get("attempts") or 1) < MAX_ATTEMPTS
+                    else "failed"
+                ),
                 "error": str(exc)[:500],
             })
 
     return results
+
