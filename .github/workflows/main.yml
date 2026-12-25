@@ -3,7 +3,6 @@ name: ReelsBoost YouTube Automation Scheduler
 
 on:
   schedule:
-    # Runs every 15 minutes
     - cron: "*/15 * * * *"
 
   workflow_dispatch:
@@ -16,19 +15,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  scheduler-check:
-    name: Check Automation Scheduler
+  run-youtube-worker:
+    name: Run ReelsBoost YouTube Worker
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
 
     steps:
-      - name: Scheduler Started
+      - name: Call Render Worker API
+        env:
+          WORKER_SECRET: ${{ secrets.REELSBOOST_WORKER_SECRET }}
         run: |
-          echo "ReelsBoost YouTube Scheduler started"
-          echo "Time: $(date -u)"
+          if [ -z "$WORKER_SECRET" ]; then
+            echo "Missing GitHub secret: REELSBOOST_WORKER_SECRET"
+            exit 1
+          fi
 
-      - name: Scheduler Status
-        run: |
-          echo "Scheduler workflow is running."
-          echo "Worker endpoint integration is pending."
-          echo "No YouTube upload was triggered."
+          curl --silent --show-error --fail \
+            --request POST \
+            --header "X-ReelsBoost-Worker-Secret: $WORKER_SECRET" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            https://reelsboost-ultimate-v2.onrender.com/api/internal/youtube-worker/run
+
+      - name: Scheduler Finished
+        run: echo "ReelsBoost YouTube Worker request completed."
