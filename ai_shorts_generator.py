@@ -1,9 +1,11 @@
+
 import os
 import uuid
 import shutil
 import logging
 import tempfile
 import subprocess
+import math
 
 import imageio_ffmpeg
 
@@ -20,6 +22,11 @@ FPS = 15
 
 MAX_IMAGES = 8
 RENDER_TIMEOUT = 600
+
+# Cinematic motion settings
+ZOOM_LEVEL = 1.12
+FADE_SECONDS = 0.6
+ZOOM_STEP = 0.0013
 
 
 def get_ffmpeg():
@@ -68,6 +75,56 @@ def escape_subtitle_path(path):
     path = path.replace("[", "\\[")
     path = path.replace("]", "\\]")
     return path
+
+
+def get_motion_filter(index, frame_count):
+    """
+    Creates a different cinematic camera movement
+    for each uploaded image.
+    """
+
+    frames = max(2, frame_count)
+
+    motion_type = index % 4
+
+    if motion_type == 0:
+        # Smooth zoom in
+        zoom = (
+            f"min(1+on*{ZOOM_STEP},{ZOOM_LEVEL})"
+        )
+        x = "iw/2-(iw/zoom/2)"
+        y = "ih/2-(ih/zoom/2)"
+
+    elif motion_type == 1:
+        # Smooth zoom out
+        zoom = (
+            f"max({ZOOM_LEVEL}-on*{ZOOM_STEP},1.0)"
+        )
+        x = "iw/2-(iw/zoom/2)"
+        y = "ih/2-(ih/zoom/2)"
+
+    elif motion_type == 2:
+        # Camera moves left to right
+        zoom = str(ZOOM_LEVEL)
+        x = f"(iw-iw/zoom)*on/{frames}"
+        y = "ih/2-(ih/zoom/2)"
+
+    else:
+        # Camera moves right to left
+        zoom = str(ZOOM_LEVEL)
+        x = f"(iw-iw/zoom)*(1-on/{frames})"
+        y = "ih/2-(ih/zoom/2)"
+
+    return (
+        f"zoompan="
+        f"z='{zoom}':"
+        f"x='{x}':"
+        f"y='{y}':"
+        f"d=1:"
+        f"s={VIDEO_WIDTH}x{VIDEO_HEIGHT}:"
+        f"fps={FPS},"
+        "format=yuv420p"
+    )
 
 
 def generate_ai_short(
@@ -128,23 +185,35 @@ def generate_ai_short(
 
         image_count = len(image_paths)
 
-        # Allocate each image an equal portion of the video.
-        segment_duration = duration / image_count
+        # Calculate exact frame counts.
+        total_frames = duration * FPS
 
-        # Keep fade short to avoid excessive overlap.
-        fade_duration = min(
-            0.6,
-            segment_duration / 4
+        fade_frames = min(
+            int(FADE_SECONDS * FPS),
+            max(1, int((duration / image_count / 4) * FPS))
         )
+
+        fade_duration = fade_frames / FPS
+
+        # Compensate for xfade overlap so final video
+        # can reach the requested duration.
+        segment_frames = math.ceil(
+            (
+                total_frames
+                + fade_frames * (image_count - 1)
+            ) / image_count
+        )
+
+        segment_duration = segment_frames / FPS
 
         segment_paths = []
 
         logger.info(
-            "Rendering %s images with smooth fade transitions",
+            "Rendering %s images with cinematic motion",
             image_count
         )
 
-        # Render individual image segments.
+        # Render each image with a different camera movement.
         for index, image_path in enumerate(image_paths):
 
             segment_path = os.path.join(
@@ -152,24 +221,32 @@ def generate_ai_short(
                 f"segment_{index}.mp4"
             )
 
+            motion_filter = get_motion_filter(
+                index,
+                segment_frames
+            )
+
+            video_filter = (
+                f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:"
+                "force_original_aspect_ratio=increase,"
+                f"crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},"
+                f"{motion_filter}"
+            )
+
             command = [
                 ffmpeg,
                 "-y",
                 "-loop", "1",
+                "-framerate", str(FPS),
                 "-i", image_path,
-                "-t", str(segment_duration),
-                "-vf",
-                (
-                    f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:"
-                    "force_original_aspect_ratio=increase,"
-                    f"crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},"
-                    f"fps={FPS},"
-                    "format=yuv420p"
-                ),
+                "-vf", video_filter,
+                "-frames:v", str(segment_frames),
                 "-an",
                 "-c:v", "libx264",
                 "-preset", "ultrafast",
-                "-crf", "30",
+                "-crf", "28",
+                "-pix_fmt", "yuv420p",
+                "-r", str(FPS),
                 "-movflags", "+faststart",
                 segment_path
             ]
@@ -177,35 +254,57 @@ def generate_ai_short(
             run_ffmpeg(command)
 
             if not valid_file(segment_path):
-                raise RuntimeError("Image segment rendering failed")
+                raise RuntimeError(
+                    "Cinematic image rendering failed"
+                )
 
             segment_paths.append(segment_path)
 
-        # Combine segments using FFmpeg xfade.
-        inputs = []
-
-        for segment_path in segment_paths:
-            inputs.extend(["-i", segment_path])
-
-        filter_parts = []
+        # Combine image segments with smooth fade transitions.
+        transition_path = os.path.join(
+            work_folder,
+            "transition.mp4"
+        )
 
         if image_count == 1:
-            filter_parts.append("[0:v]format=yuv420p[vout]")
+            # Only one image: keep its cinematic motion.
+            transition_command = [
+                ffmpeg,
+                "-y",
+                "-i", segment_paths[0],
+                "-t", str(duration),
+                "-an",
+                "-c:v", "libx264",
+                "-preset", "ultrafast",
+                "-crf", "28",
+                "-pix_fmt", "yuv420p",
+                "-r", str(FPS),
+                transition_path
+            ]
+
         else:
+            inputs = []
+
+            for segment_path in segment_paths:
+                inputs.extend(["-i", segment_path])
+
+            filter_parts = []
+
             previous = "[0:v]"
 
             for index in range(1, image_count):
+
                 output_label = f"[fade{index}]"
 
                 offset = (
-                    segment_duration * index
-                    - fade_duration * index
+                    (segment_frames - fade_frames)
+                    * index / FPS
                 )
 
                 filter_parts.append(
                     f"{previous}[{index}:v]"
                     f"xfade=transition=fade:"
-                    f"duration={fade_duration}:"
+                    f"duration={fade_duration:.3f}:"
                     f"offset={offset:.3f}"
                     f"{output_label}"
                 )
@@ -216,36 +315,33 @@ def generate_ai_short(
                 f"{previous}format=yuv420p[vout]"
             )
 
-        video_filter = ";".join(filter_parts)
+            video_filter = ";".join(filter_parts)
 
-        transition_path = os.path.join(
-            work_folder,
-            "transition.mp4"
-        )
-
-        transition_command = [
-            ffmpeg,
-            "-y",
-            *inputs,
-            "-filter_complex",
-            video_filter,
-            "-map", "[vout]",
-            "-an",
-            "-c:v", "libx264",
-            "-preset", "ultrafast",
-            "-crf", "30",
-            "-r", str(FPS),
-            "-pix_fmt", "yuv420p",
-            "-t", str(duration),
-            transition_path
-        ]
+            transition_command = [
+                ffmpeg,
+                "-y",
+                *inputs,
+                "-filter_complex",
+                video_filter,
+                "-map", "[vout]",
+                "-an",
+                "-c:v", "libx264",
+                "-preset", "ultrafast",
+                "-crf", "28",
+                "-r", str(FPS),
+                "-pix_fmt", "yuv420p",
+                "-t", str(duration),
+                transition_path
+            ]
 
         run_ffmpeg(transition_command)
 
         if not valid_file(transition_path):
-            raise RuntimeError("Transition rendering failed")
+            raise RuntimeError(
+                "Cinematic transition rendering failed"
+            )
 
-        # Prepare final voice and optional background music.
+        # Prepare final video with voice and optional music.
         final_command = [
             ffmpeg,
             "-y",
@@ -259,7 +355,6 @@ def generate_ai_short(
                 "-i", music_path
             ])
 
-        if music_path:
             audio_filter = (
                 "[1:a]volume=1.0[voice];"
                 "[2:a]volume=0.12[music];"
@@ -268,6 +363,7 @@ def generate_ai_short(
                 "dropout_transition=2,"
                 f"apad,atrim=duration={duration}[aout]"
             )
+
         else:
             audio_filter = (
                 "[1:a]"
@@ -281,7 +377,7 @@ def generate_ai_short(
             "-map", "[aout]"
         ])
 
-        # Optional SRT subtitles.
+        # Add optional SRT subtitles.
         if subtitle_path:
             subtitle_filter = (
                 "subtitles='"
@@ -293,19 +389,19 @@ def generate_ai_short(
             ])
 
         final_command.extend([
+            "-t", str(duration),
             "-c:v", "libx264",
             "-preset", "ultrafast",
-            "-crf", "30",
+            "-crf", "28",
             "-c:a", "aac",
             "-b:a", "128k",
             "-pix_fmt", "yuv420p",
             "-r", str(FPS),
-            "-t", str(duration),
             "-movflags", "+faststart",
             output_path
         ])
 
-        logger.info("Creating final AI Short")
+        logger.info("Creating final cinematic AI Short")
 
         run_ffmpeg(final_command)
 
@@ -326,7 +422,9 @@ def generate_ai_short(
             try:
                 os.remove(output_path)
             except OSError:
-                logger.exception("Could not remove failed output")
+                logger.exception(
+                    "Could not remove failed output"
+                )
 
         return None
 
@@ -335,7 +433,8 @@ def generate_ai_short(
             try:
                 os.remove(voice_path)
             except OSError:
-                logger.warning("Could not remove temporary voice")
+                logger.warning(
+                    "Could not remove temporary voice"
+                )
 
         shutil.rmtree(work_folder, ignore_errors=True)
-
