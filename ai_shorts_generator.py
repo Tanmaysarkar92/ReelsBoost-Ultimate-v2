@@ -1,4 +1,3 @@
-
 import os
 import uuid
 import shutil
@@ -23,9 +22,9 @@ FPS = 15
 MAX_IMAGES = 8
 RENDER_TIMEOUT = 600
 
-# Cinematic motion settings
+# Cinematic settings
 ZOOM_LEVEL = 1.12
-FADE_SECONDS = 0.6
+FADE_SECONDS = 0.8
 ZOOM_STEP = 0.0013
 
 
@@ -78,39 +77,25 @@ def escape_subtitle_path(path):
 
 
 def get_motion_filter(index, frame_count):
-    """
-    Creates a different cinematic camera movement
-    for each uploaded image.
-    """
-
     frames = max(2, frame_count)
-
     motion_type = index % 4
 
     if motion_type == 0:
-        # Smooth zoom in
-        zoom = (
-            f"min(1+on*{ZOOM_STEP},{ZOOM_LEVEL})"
-        )
+        zoom = f"min(1+on*{ZOOM_STEP},{ZOOM_LEVEL})"
         x = "iw/2-(iw/zoom/2)"
         y = "ih/2-(ih/zoom/2)"
 
     elif motion_type == 1:
-        # Smooth zoom out
-        zoom = (
-            f"max({ZOOM_LEVEL}-on*{ZOOM_STEP},1.0)"
-        )
+        zoom = f"max({ZOOM_LEVEL}-on*{ZOOM_STEP},1.0)"
         x = "iw/2-(iw/zoom/2)"
         y = "ih/2-(ih/zoom/2)"
 
     elif motion_type == 2:
-        # Camera moves left to right
         zoom = str(ZOOM_LEVEL)
         x = f"(iw-iw/zoom)*on/{frames}"
         y = "ih/2-(ih/zoom/2)"
 
     else:
-        # Camera moves right to left
         zoom = str(ZOOM_LEVEL)
         x = f"(iw-iw/zoom)*(1-on/{frames})"
         y = "ih/2-(ih/zoom/2)"
@@ -184,8 +169,6 @@ def generate_ai_short(
             raise RuntimeError("AI voice generation failed")
 
         image_count = len(image_paths)
-
-        # Calculate exact frame counts.
         total_frames = duration * FPS
 
         fade_frames = min(
@@ -195,8 +178,6 @@ def generate_ai_short(
 
         fade_duration = fade_frames / FPS
 
-        # Compensate for xfade overlap so final video
-        # can reach the requested duration.
         segment_frames = math.ceil(
             (
                 total_frames
@@ -209,11 +190,11 @@ def generate_ai_short(
         segment_paths = []
 
         logger.info(
-            "Rendering %s images with cinematic motion",
+            "Rendering %s cinematic image segments",
             image_count
         )
 
-        # Render each image with a different camera movement.
+        # Render each image with its own camera movement.
         for index, image_path in enumerate(image_paths):
 
             segment_path = os.path.join(
@@ -230,7 +211,8 @@ def generate_ai_short(
                 f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:"
                 "force_original_aspect_ratio=increase,"
                 f"crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},"
-                f"{motion_filter}"
+                f"{motion_filter},"
+                "setpts=PTS-STARTPTS"
             )
 
             command = [
@@ -260,14 +242,14 @@ def generate_ai_short(
 
             segment_paths.append(segment_path)
 
-        # Combine image segments with smooth fade transitions.
         transition_path = os.path.join(
             work_folder,
             "transition.mp4"
         )
 
+        # One image: no transition is needed.
         if image_count == 1:
-            # Only one image: keep its cinematic motion.
+
             transition_command = [
                 ffmpeg,
                 "-y",
@@ -290,19 +272,32 @@ def generate_ai_short(
 
             filter_parts = []
 
-            previous = "[0:v]"
+            # Normalize timestamps, timebase and frame rate.
+            for index in range(image_count):
+                filter_parts.append(
+                    f"[{index}:v]"
+                    "settb=AVTB,"
+                    "setpts=PTS-STARTPTS,"
+                    f"fps={FPS},"
+                    "format=yuv420p"
+                    f"[v{index}]"
+                )
 
+            previous = "[v0]"
+
+            # Build sequential smooth crossfade transitions.
             for index in range(1, image_count):
 
                 output_label = f"[fade{index}]"
 
                 offset = (
-                    (segment_frames - fade_frames)
-                    * index / FPS
+                    index
+                    * (segment_frames - fade_frames)
+                    / FPS
                 )
 
                 filter_parts.append(
-                    f"{previous}[{index}:v]"
+                    f"{previous}[v{index}]"
                     f"xfade=transition=fade:"
                     f"duration={fade_duration:.3f}:"
                     f"offset={offset:.3f}"
@@ -333,6 +328,8 @@ def generate_ai_short(
                 "-t", str(duration),
                 transition_path
             ]
+
+        logger.info("Applying cinematic crossfade transitions")
 
         run_ffmpeg(transition_command)
 
@@ -377,7 +374,7 @@ def generate_ai_short(
             "-map", "[aout]"
         ])
 
-        # Add optional SRT subtitles.
+        # Optional SRT subtitle burn-in.
         if subtitle_path:
             subtitle_filter = (
                 "subtitles='"
@@ -438,3 +435,4 @@ def generate_ai_short(
                 )
 
         shutil.rmtree(work_folder, ignore_errors=True)
+
