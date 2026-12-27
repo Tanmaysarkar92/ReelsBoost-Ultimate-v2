@@ -1,202 +1,46 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | ReelsBoost</title>
-
     <style>
         * { box-sizing: border-box; }
-
-        body {
-            margin: 0;
-            padding: 25px;
-            min-height: 100vh;
-            background: #101827;
-            color: white;
-            font-family: Arial, sans-serif;
-        }
-
-        .container {
-            max-width: 1050px;
-            margin: auto;
-        }
-
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            flex-wrap: wrap;
-            margin-bottom: 30px;
-        }
-
+        body { margin: 0; padding: 25px; min-height: 100vh; background: #101827; color: white; font-family: Arial, sans-serif; }
+        .container { max-width: 1050px; margin: auto; }
+        header { display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; margin-bottom: 30px; }
         h1 { margin: 0; }
-
-        .card {
-            background: #202e43;
-            border: 1px solid #34465e;
-            border-radius: 14px;
-            padding: 24px;
-            margin-bottom: 20px;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-            gap: 18px;
-        }
-
+        .card { background: #202e43; border: 1px solid #34465e; border-radius: 14px; padding: 24px; margin-bottom: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; }
         .muted { color: #aebbd0; }
-
-        .value {
-            font-size: 28px;
-            font-weight: bold;
-            margin-top: 12px;
-            overflow-wrap: anywhere;
-        }
-
-        .bar {
-            width: 100%;
-            height: 12px;
-            background: #34465e;
-            border-radius: 20px;
-            overflow: hidden;
-            margin-top: 15px;
-        }
-
-        .progress {
-            height: 100%;
-            width: 0%;
-            background: #16a56a;
-            border-radius: 20px;
-        }
-
-        button {
-            padding: 11px 18px;
-            background: #16a56a;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-
-        button:disabled {
-            opacity: 0.55;
-            cursor: not-allowed;
-        }
-
+        .value { font-size: 28px; font-weight: bold; margin-top: 12px; overflow-wrap: anywhere; }
+        .bar { width: 100%; height: 12px; background: #34465e; border-radius: 20px; overflow: hidden; margin-top: 15px; }
+        .progress { height: 100%; width: 0%; background: #16a56a; border-radius: 20px; }
+        button { padding: 11px 18px; background: #16a56a; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
         .logout { background: #d94a4a; }
-
         a { color: #55dba0; }
-
-        #message, #youtubeMessage, #aiShortMessage {
-            margin: 15px 0;
-            overflow-wrap: anywhere;
-            line-height: 1.6;
-        }
-
+        #message, #youtubeMessage, #aiShortMessage, #aiTopicMessage, #aiScriptMessage { margin: 15px 0; overflow-wrap: anywhere; line-height: 1.6; }
         .success-message { color: #55dba0 !important; }
         .error-message { color: #ff8585 !important; }
-
-        label {
-            display: block;
-            margin: 15px 0 7px;
-            color: #cbd5e1;
-            font-weight: bold;
-        }
-
-        input, textarea, select {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #465a73;
-            border-radius: 8px;
-            background: #142033;
-            color: white;
-            font-size: 15px;
-        }
-
-        textarea {
-            min-height: 100px;
-            resize: vertical;
-        }
-
+        label { display: block; margin: 15px 0 7px; color: #cbd5e1; font-weight: bold; }
+        input, textarea, select { width: 100%; padding: 12px; border: 1px solid #465a73; border-radius: 8px; background: #142033; color: white; font-size: 15px; }
+        textarea { min-height: 100px; resize: vertical; }
         input[type="file"] { padding: 10px; }
-
-        .upload-button {
-            margin-top: 20px;
-            width: 100%;
-            padding: 14px;
-        }
-
-        .channel-status {
-            padding: 12px;
-            background: #142d2a;
-            border: 1px solid #246c51;
-            border-radius: 8px;
-            margin: 15px 0;
-        }
-
-        .help-text {
-            color: #aebbd0;
-            font-size: 13px;
-            line-height: 1.6;
-        }
-
-        .youtube-lock {
-            background: #382d19;
-            border: 1px solid #b88936;
-            color: #ffd98a;
-            padding: 16px;
-            border-radius: 10px;
-            margin: 15px 0;
-            line-height: 1.6;
-        }
-
-        fieldset {
-            border: none;
-            padding: 0;
-            margin: 0;
-            min-width: 0;
-        }
-
+        .upload-button { margin-top: 20px; width: 100%; padding: 14px; }
+        .channel-status { padding: 12px; background: #142d2a; border: 1px solid #246c51; border-radius: 8px; margin: 15px 0; }
+        .help-text { color: #aebbd0; font-size: 13px; line-height: 1.6; }
+        .youtube-lock { background: #382d19; border: 1px solid #b88936; color: #ffd98a; padding: 16px; border-radius: 10px; margin: 15px 0; line-height: 1.6; }
+        fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
         fieldset:disabled { opacity: 0.45; }
-
-        .ai-short-card {
-            border: 1px solid #287b60;
-        }
-
-        .ai-short-note {
-            background: #142d2a;
-            border: 1px solid #246c51;
-            border-radius: 8px;
-            padding: 12px;
-            line-height: 1.6;
-        }
-
-        .download-link {
-            display: inline-block;
-            margin-top: 14px;
-            padding: 12px 16px;
-            background: #145b43;
-            border: 1px solid #55dba0;
-            border-radius: 8px;
-            font-weight: bold;
-            text-decoration: none;
-        }
-
-        @media (max-width: 600px) {
-            body { padding: 15px; }
-            .card { padding: 18px; }
-        }
+        .ai-short-card { border: 1px solid #287b60; }
+        .ai-short-note { background: #142d2a; border: 1px solid #246c51; border-radius: 8px; padding: 12px; line-height: 1.6; margin: 12px 0; }
+        .download-link { display: inline-block; margin-top: 14px; padding: 12px 16px; background: #145b43; border: 1px solid #55dba0; border-radius: 8px; font-weight: bold; text-decoration: none; }
+        @media (max-width: 600px) { body { padding: 15px; } .card { padding: 18px; } }
     </style>
 </head>
-
 <body>
 <div class="container">
-
     <header>
         <div>
             <h1>ReelsBoost Dashboard</h1>
@@ -208,45 +52,19 @@
     <div id="message" aria-live="polite"></div>
 
     <div class="grid">
-        <div class="card">
-            <div class="muted">Account Name</div>
-            <div class="value" id="name">Loading...</div>
-        </div>
-
-        <div class="card">
-            <div class="muted">Email Address</div>
-            <div class="value" id="email">Loading...</div>
-        </div>
-
-        <div class="card">
-            <div class="muted">Subscription Plan</div>
-            <div class="value" id="plan">Loading...</div>
-            <p id="status" class="muted"></p>
-        </div>
+        <div class="card"><div class="muted">Account Name</div><div class="value" id="name">Loading...</div></div>
+        <div class="card"><div class="muted">Email Address</div><div class="value" id="email">Loading...</div></div>
+        <div class="card"><div class="muted">Subscription Plan</div><div class="value" id="plan">Loading...</div><p id="status" class="muted"></p></div>
     </div>
 
     <div class="card">
         <h2>Monthly Reel Usage</h2>
-
         <div class="grid">
-            <div>
-                <div class="muted">Reels Used</div>
-                <div class="value" id="used">0</div>
-            </div>
-            <div>
-                <div class="muted">Monthly Limit</div>
-                <div class="value" id="limit">0</div>
-            </div>
-            <div>
-                <div class="muted">Remaining Reels</div>
-                <div class="value" id="remaining">0</div>
-            </div>
+            <div><div class="muted">Reels Used</div><div class="value" id="used">0</div></div>
+            <div><div class="muted">Monthly Limit</div><div class="value" id="limit">0</div></div>
+            <div><div class="muted">Remaining Reels</div><div class="value" id="remaining">0</div></div>
         </div>
-
-        <div class="bar">
-            <div class="progress" id="progress"></div>
-        </div>
-
+        <div class="bar"><div class="progress" id="progress"></div></div>
         <p class="muted" id="period"></p>
     </div>
 
@@ -258,154 +76,127 @@
         <p>Analytics: <span id="analytics">Loading...</span></p>
     </div>
 
-    <!-- YouTube Auto Post -->
     <div class="card">
         <h2>YouTube Auto Post</h2>
-
-        <p class="muted">
-            Upload videos to your connected YouTube Channel.
-        </p>
-
+        <p class="muted">Upload videos to your connected YouTube Channel.</p>
         <div id="youtubeMessage" aria-live="polite"></div>
-
         <div id="youtubeLock" class="youtube-lock">
             <strong>YouTube Auto Post is Locked</strong>
-            <p>
-                YouTube Auto Post and Scheduling require
-                a Pro or Business subscription.
-            </p>
+            <p>YouTube Auto Post and Scheduling require a Pro or Business subscription.</p>
             <p>Upgrade your plan to unlock this feature.</p>
         </div>
-
-        <div class="channel-status">
-            <strong>Connection Status:</strong>
-            <span id="youtubeConnection">Checking...</span>
-        </div>
-
+        <div class="channel-status"><strong>Connection Status:</strong> <span id="youtubeConnection">Checking...</span></div>
         <fieldset id="youtubeUploadFields" disabled>
             <label for="youtubeAccount">Connected YouTube Channel</label>
-
-            <select id="youtubeAccount">
-                <option value="">Loading channels...</option>
-            </select>
-
-            <p class="help-text">
-                Only your own connected YouTube channels are available here.
-            </p>
-
+            <select id="youtubeAccount"><option value="">Loading channels...</option></select>
+            <p class="help-text">Only your own connected YouTube channels are available here.</p>
             <form id="youtubeUploadForm">
                 <label for="youtubeVideo">Select MP4 Video</label>
-                <input type="file" id="youtubeVideo"
-                       accept="video/mp4,.mp4" required>
-
+                <input type="file" id="youtubeVideo" accept="video/mp4,.mp4" required>
                 <label for="youtubeTitle">Video Title</label>
-                <input type="text" id="youtubeTitle"
-                       maxlength="100"
-                       placeholder="Enter video title" required>
-
+                <input type="text" id="youtubeTitle" maxlength="100" placeholder="Enter video title" required>
                 <label for="youtubeDescription">Description</label>
-                <textarea id="youtubeDescription"
-                          placeholder="Write your YouTube video description"></textarea>
-
+                <textarea id="youtubeDescription" placeholder="Write your YouTube video description"></textarea>
                 <label for="youtubeTags">Tags</label>
-                <input type="text" id="youtubeTags"
-                       placeholder="AI, ReelsBoost, Technology">
-
-                <p class="help-text">
-                    Separate tags using commas.
-                </p>
-
+                <input type="text" id="youtubeTags" placeholder="AI, ReelsBoost, Technology">
+                <p class="help-text">Separate tags using commas.</p>
                 <label for="youtubePrivacy">Publishing Privacy</label>
                 <select id="youtubePrivacy">
                     <option value="private">Private</option>
                     <option value="public">Public</option>
                     <option value="unlisted">Unlisted</option>
                 </select>
-
-                <label for="youtubeSchedule">
-                    Schedule Publishing (Optional)
-                </label>
+                <label for="youtubeSchedule">Schedule Publishing (Optional)</label>
                 <input type="datetime-local" id="youtubeSchedule">
-
-                <p class="help-text">
-                    Leave empty for immediate publishing.
-                    Scheduled videos are uploaded as Private.
-                </p>
-
-                <button type="submit"
-                        class="upload-button"
-                        id="youtubeUploadButton">
-                    Upload to YouTube
-                </button>
+                <p class="help-text">Leave empty for immediate publishing. Scheduled videos are uploaded as Private.</p>
+                <button type="submit" class="upload-button" id="youtubeUploadButton">Upload to YouTube</button>
             </form>
         </fieldset>
+    </div>
+
+    <!-- AI Topic and Script Studio -->
+    <div class="card" id="aiIdeaStudio">
+        <h2>💡 AI Topic &amp; Script Studio</h2>
+        <p class="muted">Generate five YouTube Shorts ideas and create scripts.</p>
+
+        <label for="aiNiche">Your Channel Niche</label>
+        <input type="text" id="aiNiche" value="Artificial Intelligence" maxlength="500" placeholder="Enter your channel niche">
+
+        <label for="aiLanguage">Content Language</label>
+        <select id="aiLanguage">
+            <option value="Bengali + English">Bengali + English</option>
+            <option value="Bengali">Bengali</option>
+            <option value="English">English</option>
+            <option value="Hindi">Hindi</option>
+        </select>
+
+        <button type="button" class="upload-button" onclick="generateAITopics()">Generate 5 Topics</button>
+        <div id="aiTopicMessage" aria-live="polite"></div>
+        <div id="aiTopicResults"></div>
+
+        <label for="aiScriptDuration">Script Duration</label>
+        <select id="aiScriptDuration">
+            <option value="30">30 Seconds</option>
+            <option value="45" selected>45 Seconds</option>
+            <option value="60">60 Seconds</option>
+        </select>
+
+        <label for="aiSelectedTopic">Selected Topic</label>
+        <input type="text" id="aiSelectedTopic" placeholder="Choose a topic above">
+
+        <button type="button" class="upload-button" onclick="generateAIScript()">Generate AI Script</button>
+        <div id="aiScriptMessage" aria-live="polite"></div>
+
+        <div id="aiScriptOutput" style="display:none;">
+            <label for="aiGeneratedTitle">Video Title</label>
+            <input type="text" id="aiGeneratedTitle" readonly>
+            <label for="aiGeneratedScript">Generated Script</label>
+            <textarea id="aiGeneratedScript" rows="10" readonly></textarea>
+            <label for="aiGeneratedDescription">Description</label>
+            <textarea id="aiGeneratedDescription" rows="4" readonly></textarea>
+            <label for="aiGeneratedTags">Tags</label>
+            <input type="text" id="aiGeneratedTags" readonly>
+            <button type="button" class="upload-button" onclick="copyAIScript()">Copy Script</button>
+        </div>
+    </div>
+   a>
+            <label for="aiGeneratedDescription">Description</label>
+            <textarea id="aiGeneratedDescription" rows="4" readonly></textarea>
+            <label for="aiGeneratedTags">Tags</label>
+            <textarea id="aiGeneratedTags" rows="3" readonly></textarea>
+            <button type="button" class="upload-button" onclick="copyAIScript()">Copy Script</button>
+        </div>
     </div>
 
     <!-- Owner-only AI Shorts -->
     <div class="card ai-short-card">
         <h2>🎬 My AI Shorts Generator</h2>
-
-        <p class="muted">
-            Create Bengali + English AI voice Shorts.
-            Owner-only testing.
-        </p>
-
+        <p class="muted">Create Bengali + English AI voice Shorts. Owner-only testing.</p>
         <div class="ai-short-note">
             এই Generator-এ তোমার দেওয়া ছবি ও Script ব্যবহার হবে।
             AI Voice তৈরি হবে। Subtitle এবং Music চাইলে Upload করতে পারবে।
         </div>
-
         <div id="aiShortMessage" aria-live="polite"></div>
-
         <form id="aiShortForm">
             <label for="aiShortScript">Video Script</label>
-            <textarea id="aiShortScript"
-                      name="script"
-                      maxlength="10000"
-                      placeholder="[BN] আজ আমরা নতুন AI প্রযুক্তি সম্পর্কে জানব।
-[EN] Let's explore this amazing technology."
-                      required></textarea>
-
-            <p class="help-text">
-                বাংলা অংশের আগে [BN] এবং English অংশের আগে [EN] লিখবে।
-            </p>
-
+            <textarea id="aiShortScript" name="script" maxlength="10000"
+                placeholder="[BN] আজ আমরা নতুন AI প্রযুক্তি সম্পর্কে জানব।
+[EN] Let's explore this amazing technology." required></textarea>
+            <p class="help-text">বাংলা অংশের আগে [BN] এবং English অংশের আগে [EN] লিখবে।</p>
             <label for="aiShortImages">Upload Images (1–8)</label>
-            <input type="file"
-                   id="aiShortImages"
-                   name="images"
-                   accept=".jpg,.jpeg,.png,.webp"
-                   multiple required>
-
+            <input type="file" id="aiShortImages" name="images" accept=".jpg,.jpeg,.png,.webp" multiple required>
             <label for="aiShortDuration">Video Duration</label>
             <select id="aiShortDuration" name="duration">
                 <option value="30">30 Seconds</option>
                 <option value="45" selected>45 Seconds</option>
                 <option value="60">60 Seconds</option>
             </select>
-
             <label for="aiShortMusic">Background Music (Optional)</label>
-            <input type="file"
-                   id="aiShortMusic"
-                   name="music"
-                   accept=".mp3,.wav,.m4a,.aac">
-
+            <input type="file" id="aiShortMusic" name="music" accept=".mp3,.wav,.m4a,.aac">
             <label for="aiShortSubtitles">Subtitle SRT (Optional)</label>
-            <input type="file"
-                   id="aiShortSubtitles"
-                   name="subtitles"
-                   accept=".srt">
-
-            <p class="help-text">
-                Total upload size must be under 60 MB.
-                Use music that you own or are licensed to use.
-            </p>
-
-            <button type="submit"
-                    id="aiShortButton"
-                    class="upload-button">
-                Generate My AI Short
-            </button>
+            <input type="file" id="aiShortSubtitles" name="subtitles" accept=".srt">
+            <p class="help-text">Total upload size must be under 60 MB. Use music that you own or are licensed to use.</p>
+            <button type="submit" id="aiShortButton" class="upload-button">Generate My AI Short</button>
         </form>
     </div>
 
@@ -413,13 +204,8 @@
         <h2>Quick Links</h2>
         <p><a href="/signup">Signup Page</a></p>
         <p><a href="/login">Login Page</a></p>
-        <p>
-            <a href="/api/social/youtube/connect">
-                Connect YouTube Account
-            </a>
-        </p>
+        <p><a href="/api/social/youtube/connect">Connect YouTube Account</a></p>
     </div>
-
 </div>
 
 <script>
@@ -428,104 +214,52 @@ let youtubePlanAllowed = false;
 function showMessage(elementId, message, success) {
     const element = document.getElementById(elementId);
     element.textContent = message;
-    element.className = success
-        ? "success-message"
-        : "error-message";
+    element.className = success ? "success-message" : "error-message";
 }
 
 async function readJson(response) {
-    try {
-        return await response.json();
-    } catch (_) {
-        throw new Error("Server returned an invalid response.");
-    }
+    try { return await response.json(); }
+    catch (_) { throw new Error("Server returned an invalid response."); }
 }
 
 async function loadDashboard() {
     const message = document.getElementById("message");
-
     try {
         const response = await fetch("/api/dashboard/", {
-            method: "GET",
-            credentials: "same-origin",
-            cache: "no-store"
+            method: "GET", credentials: "same-origin", cache: "no-store"
         });
-
         const data = await readJson(response);
+        if (response.status === 401) { window.location.href = "/login"; return; }
+        if (!response.ok) throw new Error(data.error || "Dashboard loading failed");
 
-        if (response.status === 401) {
-            window.location.href = "/login";
-            return;
-        }
-
-        if (!response.ok) {
-            throw new Error(data.error || "Dashboard loading failed");
-        }
-
-        document.getElementById("name").textContent =
-            data.user.name || "User";
-
-        document.getElementById("email").textContent =
-            data.user.email || "";
-
-        const currentPlan = String(
-            data.subscription.plan || "free"
-        ).toLowerCase();
-
-        document.getElementById("plan").textContent =
-            currentPlan.toUpperCase();
-
-        document.getElementById("status").textContent =
-            "Status: " + data.subscription.status;
+        document.getElementById("name").textContent = data.user.name || "User";
+        document.getElementById("email").textContent = data.user.email || "";
+        const currentPlan = String(data.subscription.plan || "free").toLowerCase();
+        document.getElementById("plan").textContent = currentPlan.toUpperCase();
+        document.getElementById("status").textContent = "Status: " + data.subscription.status;
 
         const currentUserId = String(data.user.id || "");
-const isOwnerAdmin = currentUserId === "1";
+        const isOwnerAdmin = currentUserId === "1";
+        youtubePlanAllowed = isOwnerAdmin || ["pro", "business"].includes(currentPlan);
 
-youtubePlanAllowed =
-    isOwnerAdmin ||
-    ["pro", "business"].includes(currentPlan);
-
-        document.getElementById("youtubeLock").hidden =
-            youtubePlanAllowed;
-
-        document.getElementById("youtubeUploadFields").disabled =
-            !youtubePlanAllowed;
-
+        document.getElementById("youtubeLock").hidden = youtubePlanAllowed;
+        document.getElementById("youtubeUploadFields").disabled = !youtubePlanAllowed;
         document.getElementById("youtubeUploadButton").textContent =
-            youtubePlanAllowed
-                ? "Upload to YouTube"
-                : "Upgrade to Pro or Business";
+            youtubePlanAllowed ? "Upload to YouTube" : "Upgrade to Pro or Business";
 
         const used = Number(data.usage.reels_used || 0);
         const limit = Number(data.usage.monthly_limit || 0);
         const remaining = Number(data.usage.remaining || 0);
-
         document.getElementById("used").textContent = used;
         document.getElementById("limit").textContent = limit;
         document.getElementById("remaining").textContent = remaining;
-
-        const percentage = limit > 0
-            ? Math.min(100, (used / limit) * 100)
-            : 0;
-
-        document.getElementById("progress").style.width =
-            percentage + "%";
-
-        document.getElementById("period").textContent =
-            "Usage period: " + (data.usage.period || "");
-
-        document.getElementById("studio").textContent =
-            data.features.ai_content_studio ? "Available" : "Unavailable";
-
-        document.getElementById("agent").textContent =
-            data.features.ai_agent ? "Available" : "Unavailable";
-
-        document.getElementById("calendar").textContent =
-            data.features.content_calendar ? "Available" : "Unavailable";
-
-        document.getElementById("analytics").textContent =
-            data.features.analytics ? "Available" : "Unavailable";
-
+        const percentage = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+        document.getElementById("progress").style.width = percentage + "%";
+        document.getElementById("period").textContent = "Usage period: " + (data.usage.period || "");
+        document.getElementById("studio").textContent = data.features.ai_content_studio ? "Available" : "Unavailable";
+        document.getElementById("agent").textContent = data.features.ai_agent ? "Available" : "Unavailable";
+        document.getElementById("calendar").textContent = data.features.content_calendar ? "Available" : "Unavailable";
+        document.getElementById("analytics").textContent = data.features.analytics ? "Available" : "Unavailable";
     } catch (error) {
         message.textContent = error.message;
         message.className = "error-message";
@@ -537,190 +271,95 @@ youtubePlanAllowed =
 async function loadYoutubeAccounts() {
     const select = document.getElementById("youtubeAccount");
     const connection = document.getElementById("youtubeConnection");
-
     try {
-        const response = await fetch(
-            "/api/social/youtube/status",
-            {
-                credentials: "same-origin",
-                cache: "no-store"
-            }
-        );
-
+        const response = await fetch("/api/social/youtube/status", {
+            credentials: "same-origin", cache: "no-store"
+        });
         const data = await readJson(response);
-
-        if (response.status === 401) {
-            window.location.href = "/login";
-            return;
-        }
-
-        if (!response.ok || !data.success) {
-            throw new Error(
-                data.message || "Unable to check YouTube connection"
-            );
-        }
-
+        if (response.status === 401) { window.location.href = "/login"; return; }
+        if (!response.ok || !data.success) throw new Error(data.message || "Unable to check YouTube connection");
         const accounts = data.accounts || [];
-
         select.replaceChildren();
-
         const connectedAccounts = accounts.filter(account =>
             account.platform === "youtube" && account.connected
         );
-
         if (connectedAccounts.length === 0) {
             connection.textContent = "Not connected";
-
             const option = document.createElement("option");
             option.value = "";
             option.textContent = "No connected YouTube channel";
             select.appendChild(option);
             return;
         }
-
         connection.textContent = "Connected";
-
         connectedAccounts.forEach(account => {
             const option = document.createElement("option");
             option.value = account.account_id;
             option.textContent = account.account_name;
             select.appendChild(option);
         });
-
     } catch (error) {
         connection.textContent = "Unable to check";
         select.replaceChildren();
-
         const option = document.createElement("option");
         option.value = "";
         option.textContent = "Could not load channels";
         select.appendChild(option);
-
         showMessage("youtubeMessage", error.message, false);
     }
 }
 
 // YouTube upload
-document.getElementById("youtubeUploadForm")
-.addEventListener("submit", async function(event) {
+document.getElementById("youtubeUploadForm").addEventListener("submit", async function(event) {
     event.preventDefault();
-
     if (!youtubePlanAllowed) {
-        showMessage(
-            "youtubeMessage",
-            "YouTube Auto Post requires Pro or Business plan.",
-            false
-        );
+        showMessage("youtubeMessage", "YouTube Auto Post requires Pro or Business plan.", false);
         return;
     }
-
     const button = document.getElementById("youtubeUploadButton");
     const video = document.getElementById("youtubeVideo").files[0];
     const accountId = document.getElementById("youtubeAccount").value;
     const title = document.getElementById("youtubeTitle").value.trim();
-
-    if (!accountId || !video ||
-        !video.name.toLowerCase().endsWith(".mp4") || !title) {
-        showMessage(
-            "youtubeMessage",
-            "Please select a channel, MP4 video and title.",
-            false
-        );
+    if (!accountId || !video || !video.name.toLowerCase().endsWith(".mp4") || !title) {
+        showMessage("youtubeMessage", "Please select a channel, MP4 video and title.", false);
         return;
     }
-
     const formData = new FormData();
-
     formData.append("video", video);
     formData.append("account_id", accountId);
     formData.append("title", title);
-
-    formData.append(
-        "description",
-        document.getElementById("youtubeDescription").value
-    );
-
-    const tags = document.getElementById("youtubeTags").value
-        .split(",")
-        .map(tag => tag.trim())
-        .filter(Boolean);
-
+    formData.append("description", document.getElementById("youtubeDescription").value);
+    const tags = document.getElementById("youtubeTags").value.split(",").map(tag => tag.trim()).filter(Boolean);
     formData.append("tags", JSON.stringify(tags));
-
-    const scheduleValue =
-        document.getElementById("youtubeSchedule").value;
-
-    formData.append(
-        "privacy_status",
-        document.getElementById("youtubePrivacy").value
-    );
-
+    const scheduleValue = document.getElementById("youtubeSchedule").value;
+    formData.append("privacy_status", document.getElementById("youtubePrivacy").value);
     if (scheduleValue) {
         const scheduleDate = new Date(scheduleValue);
-
-        if (
-            Number.isNaN(scheduleDate.getTime()) ||
-            scheduleDate <= new Date()
-        ) {
-            showMessage(
-                "youtubeMessage",
-                "Please select a future publishing time.",
-                false
-            );
+        if (Number.isNaN(scheduleDate.getTime()) || scheduleDate <= new Date()) {
+            showMessage("youtubeMessage", "Please select a future publishing time.", false);
             return;
         }
-
         formData.append("publish_at", scheduleDate.toISOString());
     }
-
-    button.disabled = true;
+        button.disabled = true;
     button.textContent = "Uploading...";
-
-    showMessage(
-        "youtubeMessage",
-        "Your video is being uploaded. Please wait...",
-        true
-    );
-
+    showMessage("youtubeMessage", "Your video is being uploaded. Please wait...", true);
     try {
         const response = await fetch("/api/youtube/upload", {
-            method: "POST",
-            credentials: "same-origin",
-            body: formData
+            method: "POST", credentials: "same-origin", body: formData
         });
-
         const result = await readJson(response);
-
         if (!response.ok || !result.success) {
-            throw new Error(
-                result.message || result.error || "YouTube upload failed"
-            );
+            throw new Error(result.message || result.error || "YouTube upload failed.");
         }
-
-        showMessage(
-            "youtubeMessage",
-            result.scheduled
-                ? "Video uploaded and scheduled successfully!"
-                : "Video uploaded successfully!",
-            true
-        );
-
-        if (result.video_url) {
-            const link = document.createElement("a");
-            link.href = result.video_url;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            link.textContent = "Open YouTube Video";
-
-            document.getElementById("youtubeMessage").appendChild(
-                document.createElement("br")
-            );
-
-            document.getElementById("youtubeMessage").appendChild(link);
-        }
-
+        const link = document.createElement("a");
+        link.href = result.video_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open YouTube Video";
+        document.getElementById("youtubeMessage").appendChild(document.createElement("br"));
+        document.getElementById("youtubeMessage").appendChild(link);
         document.getElementById("youtubeUploadForm").reset();
-
     } catch (error) {
         showMessage("youtubeMessage", error.message, false);
     } finally {
@@ -730,225 +369,98 @@ document.getElementById("youtubeUploadForm")
 });
 
 // AI Shorts background job with status retry
-document.getElementById("aiShortForm")
-.addEventListener("submit", async function(event) {
+document.getElementById("aiShortForm").addEventListener("submit", async function(event) {
     event.preventDefault();
-
     const button = document.getElementById("aiShortButton");
     const imageFiles = document.getElementById("aiShortImages").files;
     const script = document.getElementById("aiShortScript").value.trim();
-
-    if (!script) {
-        showMessage("aiShortMessage", "Please enter your script.", false);
-        return;
-    }
-
+    if (!script) { showMessage("aiShortMessage", "Please enter your script.", false); return; }
     if (!imageFiles.length || imageFiles.length > 8) {
-        showMessage(
-            "aiShortMessage",
-            "Please select between 1 and 8 images.",
-            false
-        );
+        showMessage("aiShortMessage", "Please select between 1 and 8 images.", false);
         return;
     }
-
     const formData = new FormData();
-
     formData.append("script", script);
-    formData.append(
-        "duration",
-        document.getElementById("aiShortDuration").value
-    );
-
-    for (const file of imageFiles) {
-        formData.append("images", file);
-    }
-
+    formData.append("duration", document.getElementById("aiShortDuration").value);
+    for (const file of imageFiles) formData.append("images", file);
     const music = document.getElementById("aiShortMusic").files[0];
-    const subtitles =
-        document.getElementById("aiShortSubtitles").files[0];
-
+    const subtitles = document.getElementById("aiShortSubtitles").files[0];
     if (music) formData.append("music", music);
     if (subtitles) formData.append("subtitles", subtitles);
-
     let totalSize = 0;
-
-    for (const file of formData.values()) {
-        if (file instanceof File) {
-            totalSize += file.size;
-        }
-    }
-
+    for (const file of formData.values()) if (file instanceof File) totalSize += file.size;
     if (totalSize > 60 * 1024 * 1024) {
-        showMessage(
-            "aiShortMessage",
-            "Total upload size must be under 60 MB.",
-            false
-        );
+        showMessage("aiShortMessage", "Total upload size must be under 60 MB.", false);
         return;
     }
-
     button.disabled = true;
     button.textContent = "Uploading Your Images...";
-
-    showMessage(
-        "aiShortMessage",
-        "Uploading files. Please wait...",
-        true
-    );
-
+    showMessage("aiShortMessage", "Uploading files. Please wait...", true);
     try {
         const response = await fetch("/api/ai-shorts/generate", {
-            method: "POST",
-            credentials: "same-origin",
-            body: formData
+            method: "POST", credentials: "same-origin", body: formData
         });
-
         const result = await readJson(response);
-
         if (!response.ok || !result.success || !result.job_id) {
-            throw new Error(
-                result.error || result.message ||
-                "Could not start video generation."
-            );
+            throw new Error(result.error || result.message || "Could not start video generation.");
         }
-
         const jobId = result.job_id;
-
         button.textContent = "Generating Video...";
-
-        showMessage(
-            "aiShortMessage",
-            "Upload complete! Your AI Short is being generated. Please keep this page open.",
-            true
-        );
-
+        showMessage("aiShortMessage", "Upload complete! Your AI Short is being generated. Please keep this page open.", true);
         let completedJob = null;
         let lastNetworkError = "";
         const maxAttempts = 360;
-
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 5000));
-
             let statusData = null;
             let statusSucceeded = false;
-
             for (let retry = 1; retry <= 3; retry++) {
                 try {
-                    const statusResponse = await fetch(
-                        "/api/ai-shorts/status/" +
-                        encodeURIComponent(jobId),
-                        {
-                            method: "GET",
-                            credentials: "same-origin",
-                            cache: "no-store"
-                        }
-                    );
-
+                    const statusResponse = await fetch("/api/ai-shorts/status/" + encodeURIComponent(jobId), {
+                        method: "GET", credentials: "same-origin", cache: "no-store"
+                    });
                     statusData = await readJson(statusResponse);
-
                     if (!statusResponse.ok || !statusData.success) {
-                        throw new Error(
-                            statusData.error ||
-                            "Could not check video status."
-                        );
+                        throw new Error(statusData.error || "Could not check video status.");
                     }
-
                     statusSucceeded = true;
                     lastNetworkError = "";
                     break;
-
                 } catch (statusError) {
-                    lastNetworkError =
-                        statusError.message || "Status check failed.";
-
-                    if (
-                        lastNetworkError.includes("Job not found") ||
+                    lastNetworkError = statusError.message || "Status check failed.";
+                    if (lastNetworkError.includes("Job not found") ||
                         lastNetworkError.includes("Please login") ||
-                        lastNetworkError.includes("Access denied")
-                    ) {
-                        throw statusError;
-                    }
-
-                    if (retry < 3) {
-                        await new Promise(resolve =>
-                            setTimeout(resolve, 2000)
-                        );
-                    }
+                        lastNetworkError.includes("Access denied")) throw statusError;
+                    if (retry < 3) await new Promise(resolve => setTimeout(resolve, 2000));
                 }
             }
-
             if (!statusSucceeded) {
-                showMessage(
-                    "aiShortMessage",
-                    "Temporary connection problem. Retrying status check... " +
-                    attempt + "/" + maxAttempts,
-                    true
-                );
+                showMessage("aiShortMessage", "Temporary connection problem. Retrying status check... " + attempt + "/" + maxAttempts, true);
                 continue;
             }
-
-            if (statusData.status === "failed") {
-                throw new Error(
-                    statusData.message || "Video generation failed."
-                );
-            }
-
-            if (statusData.status === "completed") {
-                completedJob = statusData;
-                break;
-            }
-
-            showMessage(
-                "aiShortMessage",
-                (statusData.message || "Video is being generated...") +
-                " Please wait. Check " + attempt + "/" + maxAttempts,
-                true
-            );
+            if (statusData.status === "failed") throw new Error(statusData.message || "Video generation failed.");
+            if (statusData.status === "completed") { completedJob = statusData; break; }
+            showMessage("aiShortMessage", (statusData.message || "Video is being generated...") + " Please wait. Check " + attempt + "/" + maxAttempts, true);
         }
-
         if (!completedJob) {
-            throw new Error(
-                lastNetworkError
-                    ? "Could not confirm completion. Last error: " +
-                      lastNetworkError
-                    : "Generation is taking longer than expected. Check Render logs before retrying."
-            );
+            throw new Error(lastNetworkError
+                ? "Could not confirm completion. Last error: " + lastNetworkError
+                : "Generation is taking longer than expected. Check Render logs before retrying.");
         }
-
-        if (!completedJob.download_url) {
-            throw new Error(
-                "Video is ready, but the download link is missing."
-            );
-        }
-
-        const messageElement =
-            document.getElementById("aiShortMessage");
-
-        messageElement.textContent =
-            "Your AI Short is ready! Tap below to download the MP4 video.";
-
+        if (!completedJob.download_url) throw new Error("Video is ready, but the download link is missing.");
+        const messageElement = document.getElementById("aiShortMessage");
+        messageElement.textContent = "Your AI Short is ready! Tap below to download the MP4 video.";
         messageElement.className = "success-message";
-
         const downloadLink = document.createElement("a");
-
         downloadLink.href = completedJob.download_url;
         downloadLink.download = "reelsboost_ai_short.mp4";
         downloadLink.textContent = "⬇ Download Your AI Short";
         downloadLink.className = "download-link";
-
         messageElement.appendChild(document.createElement("br"));
         messageElement.appendChild(downloadLink);
-
         document.getElementById("aiShortForm").reset();
-
     } catch (error) {
-        showMessage(
-            "aiShortMessage",
-            error.message || "Video generation failed.",
-            false
-        );
-
+        showMessage("aiShortMessage", error.message || "Video generation failed.", false);
     } finally {
         button.disabled = false;
         button.textContent = "Generate My AI Short";
@@ -958,83 +470,56 @@ document.getElementById("aiShortForm")
 async function logout() {
     try {
         const response = await fetch("/api/auth/logout", {
-            method: "POST",
-            credentials: "same-origin"
+            method: "POST", credentials: "same-origin"
         });
-
-        if (!response.ok) {
-            throw new Error("Logout failed");
-        }
-
+        if (!response.ok) throw new Error("Logout failed");
         window.location.href = "/login";
-
     } catch (error) {
-        document.getElementById("message").textContent =
-            error.message;
+        document.getElementById("message").textContent = error.message;
     }
 }
 
-loadDashboard();
-loadYoutubeAccounts();
 async function generateAITopics() {
     const niche = document.getElementById("aiNiche").value.trim();
     const language = document.getElementById("aiLanguage").value;
     const message = document.getElementById("aiTopicMessage");
     const results = document.getElementById("aiTopicResults");
-
-    if (!niche) {
-        message.textContent = "Please enter your channel niche.";
-        return;
-    }
-
+    if (!niche) { message.textContent = "Please enter your channel niche."; return; }
     message.textContent = "Generating 5 topics...";
     results.innerHTML = "";
-
     try {
         const response = await fetch("/api/ai-ideas/topics", {
-            method: "POST",
-            credentials: "same-origin",
+            method: "POST", credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ niche, language })
         });
-
         const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "Topic generation failed.");
-        }
-
+        if (!response.ok) throw new Error(data.error || "Topic generation failed.");
+        if (!Array.isArray(data.topics)) throw new Error("Server response did not contain a topic list.");
         data.topics.forEach((item, index) => {
             const card = document.createElement("div");
             card.className = "ai-short-note";
-
             const title = document.createElement("h3");
-            title.textContent = `${index + 1}. ${item.topic}`;
-
+            title.textContent = `${index + 1}. ${item.topic || "Untitled topic"}`;
             const hook = document.createElement("p");
-            hook.textContent = "Hook: " + item.hook;
-
+            hook.textContent = "Hook: " + (item.hook || "");
             const angle = document.createElement("p");
-            angle.textContent = "Angle: " + item.angle;
-
+            angle.textContent = "Angle: " + (item.angle || "");
             const selectButton = document.createElement("button");
             selectButton.type = "button";
             selectButton.className = "upload-button";
             selectButton.textContent = "Select This Topic";
-
             selectButton.addEventListener("click", () => {
-                document.getElementById("aiSelectedTopic").value = item.topic;
-                document.getElementById("aiScriptMessage").textContent =
-                    "Topic selected. Generate your script now.";
+                document.getElementById("aiSelectedTopic").value = item.topic || "";
+                document.getElementById("aiScriptMessage").textContent = "Topic selected. Generate your script now.";
             });
-
             card.append(title, hook, angle, selectButton);
             results.appendChild(card);
         });
-
         message.textContent = "5 topics generated successfully!";
     } catch (error) {
         message.textContent = error.message;
+        message.className = "error-message";
     }
 }
 
@@ -1044,66 +529,48 @@ async function generateAIScript() {
     const duration = Number(document.getElementById("aiScriptDuration").value);
     const message = document.getElementById("aiScriptMessage");
     const output = document.getElementById("aiScriptOutput");
-
-    if (!topic) {
-        message.textContent = "Please select or enter a topic first.";
-        return;
-    }
-
+    if (!topic) { message.textContent = "Please select or enter a topic first."; return; }
     message.textContent = "Generating your script...";
     output.style.display = "none";
-
     try {
         const response = await fetch("/api/ai-ideas/script", {
-            method: "POST",
-            credentials: "same-origin",
+            method: "POST", credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ topic, language, duration })
         });
-
         const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "Script generation failed.");
-        }
-
-        const content = data.content;
-
+        if (!response.ok) throw new Error(data.error || "Script generation failed.");
+        const content = data.content || {};
         document.getElementById("aiGeneratedTitle").value = content.title || "";
         document.getElementById("aiGeneratedScript").value = content.script || "";
-        document.getElementById("aiGeneratedDescription").value =
-            content.description || "";
+        document.getElementById("aiGeneratedDescription").value = content.description || "";
         document.getElementById("aiGeneratedTags").value =
             Array.isArray(content.tags) ? content.tags.join(", ") : "";
-
         output.style.display = "block";
         message.textContent = "Your script is ready!";
     } catch (error) {
         message.textContent = error.message;
+        message.className = "error-message";
     }
 }
 
 async function copyAIScript() {
     const script = document.getElementById("aiGeneratedScript").value;
-
     if (!script) {
-        document.getElementById("aiScriptMessage").textContent =
-            "No script available to copy.";
+        document.getElementById("aiScriptMessage").textContent = "No script available to copy.";
         return;
     }
-
     try {
         await navigator.clipboard.writeText(script);
-        document.getElementById("aiScriptMessage").textContent =
-            "Script copied successfully!";
+        document.getElementById("aiScriptMessage").textContent = "Script copied successfully!";
     } catch (error) {
         document.getElementById("aiScriptMessage").textContent =
             "Copy failed. Please select and copy the script manually.";
     }
-}    
-    
-</script>
+}
 
+loadDashboard();
+loadYoutubeAccounts();
+</script>
 </body>
 </html>
-
