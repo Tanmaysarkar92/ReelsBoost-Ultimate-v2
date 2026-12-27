@@ -976,6 +976,132 @@ async function logout() {
 
 loadDashboard();
 loadYoutubeAccounts();
+async function generateAITopics() {
+    const niche = document.getElementById("aiNiche").value.trim();
+    const language = document.getElementById("aiLanguage").value;
+    const message = document.getElementById("aiTopicMessage");
+    const results = document.getElementById("aiTopicResults");
+
+    if (!niche) {
+        message.textContent = "Please enter your channel niche.";
+        return;
+    }
+
+    message.textContent = "Generating 5 topics...";
+    results.innerHTML = "";
+
+    try {
+        const response = await fetch("/api/ai-ideas/topics", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ niche, language })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Topic generation failed.");
+        }
+
+        data.topics.forEach((item, index) => {
+            const card = document.createElement("div");
+            card.className = "ai-short-note";
+
+            const title = document.createElement("h3");
+            title.textContent = `${index + 1}. ${item.topic}`;
+
+            const hook = document.createElement("p");
+            hook.textContent = "Hook: " + item.hook;
+
+            const angle = document.createElement("p");
+            angle.textContent = "Angle: " + item.angle;
+
+            const selectButton = document.createElement("button");
+            selectButton.type = "button";
+            selectButton.className = "upload-button";
+            selectButton.textContent = "Select This Topic";
+
+            selectButton.addEventListener("click", () => {
+                document.getElementById("aiSelectedTopic").value = item.topic;
+                document.getElementById("aiScriptMessage").textContent =
+                    "Topic selected. Generate your script now.";
+            });
+
+            card.append(title, hook, angle, selectButton);
+            results.appendChild(card);
+        });
+
+        message.textContent = "5 topics generated successfully!";
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function generateAIScript() {
+    const topic = document.getElementById("aiSelectedTopic").value.trim();
+    const language = document.getElementById("aiLanguage").value;
+    const duration = Number(document.getElementById("aiScriptDuration").value);
+    const message = document.getElementById("aiScriptMessage");
+    const output = document.getElementById("aiScriptOutput");
+
+    if (!topic) {
+        message.textContent = "Please select or enter a topic first.";
+        return;
+    }
+
+    message.textContent = "Generating your script...";
+    output.style.display = "none";
+
+    try {
+        const response = await fetch("/api/ai-ideas/script", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ topic, language, duration })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Script generation failed.");
+        }
+
+        const content = data.content;
+
+        document.getElementById("aiGeneratedTitle").value = content.title || "";
+        document.getElementById("aiGeneratedScript").value = content.script || "";
+        document.getElementById("aiGeneratedDescription").value =
+            content.description || "";
+        document.getElementById("aiGeneratedTags").value =
+            Array.isArray(content.tags) ? content.tags.join(", ") : "";
+
+        output.style.display = "block";
+        message.textContent = "Your script is ready!";
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function copyAIScript() {
+    const script = document.getElementById("aiGeneratedScript").value;
+
+    if (!script) {
+        document.getElementById("aiScriptMessage").textContent =
+            "No script available to copy.";
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(script);
+        document.getElementById("aiScriptMessage").textContent =
+            "Script copied successfully!";
+    } catch (error) {
+        document.getElementById("aiScriptMessage").textContent =
+            "Copy failed. Please select and copy the script manually.";
+    }
+}    
+    
 </script>
 
 </body>
