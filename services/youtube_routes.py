@@ -27,7 +27,6 @@ def upload_video():
             "message": "Please login first",
         }), 401
 
-    # Temporary diagnostic log: numeric account ID only.
     logger.info(
         "YOUTUBE_OWNER_ID_CHECK user_id=%s",
         user_id,
@@ -70,7 +69,7 @@ def upload_video():
     except (ValueError, TypeError):
         return jsonify({
             "success": False,
-            "message": "Tags must be valid JSON list",
+            "message": "Tags must be a valid JSON list",
         }), 400
 
     temp_path = None
